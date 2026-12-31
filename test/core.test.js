@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {parseBrief,planDay,importICS,categories} from '../core.js';
+test('parse multiline profile',()=>{const p=parseBrief('Goals: ace classes; bench 225\nSplit: Push, Pull, Rest\nMon Wed 09:00-10:15 Class\nTask: Essay due 2027-01-15');assert.equal(p.goals.length,2);assert.equal(p.split[1],'Push');assert.deepEqual(p.events[0].weekdays,[1,3]);assert.equal(p.tasks[0].due,'2027-01-15')});
+test('schedule avoids commitments and flags overflow',()=>{const p=planDay({date:'2027-01-04',events:[{date:'2027-01-04',start:'09:00',end:'12:00'}],tasks:[{title:'Essay',due:'2027-01-05',minutes:45}],goals:['Ace classes'],split:{1:'Push'},priorities:['Read'],start:'08:00',end:'13:00'});assert.ok(p.blocks.every(x=>x.end<='09:00'||x.start>='12:00'));assert.ok(p.unplaced.length)});
+test('ICS parses simple record and skips recurrence',()=>{const r=importICS('BEGIN:VEVENT\nUID:1\nDTSTART:20270104T090000\nDTEND:20270104T100000\nSUMMARY:Class\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20270104T110000\nDTEND:20270104T120000\nRRULE:FREQ=WEEKLY\nEND:VEVENT');assert.equal(r.events.length,1);assert.equal(r.skipped.length,1)});
+test('goal categories detect academic and strength',()=>assert.deepEqual(categories('Ace classes, bench press, maximize testosterone'),{study:true,strength:true,recovery:true,meal:false}));
