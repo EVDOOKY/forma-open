@@ -1,6 +1,6 @@
 import {shift,stepsFor,route,opening} from './guide.js?v=44e9b77';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
-import {buildProfile,workoutFor,wholeDay,milestones,selectRecipes,menuForDay,availableExercises,sources} from './coach.js?v=44e9b77';
+import {recipeLibrary,buildProfile,workoutFor,wholeDay,milestones,selectRecipes,menuForDay,availableExercises,sources} from './coach.js?v=44e9b77';
 import {paintMovements} from './movement.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,7 +12,7 @@ const t=(a,b=a,c=a)=>[a,b,c][s.language]||a;
 const words=()=>({roadmap:t('Blueprint','Plan de vida','Feuille de route'),training:t('Training','Entrenamiento','Entraînement'),morning:t('Morning routine','Rutina matutina','Routine du matin'),breakfast:t('Breakfast','Desayuno','Petit-déjeuner'),lunch:t('Lunch','Almuerzo','Déjeuner'),dinner:t('Dinner','Cena','Dîner'),goalwork:t('Work on a long-term goal','Trabaja en una meta','Travail sur un objectif'),today:t('Today','Hoy','Aujourd’hui'),week:t('Schedule','Horario','Agenda'),goals:t('Goals','Objetivos','Objectifs'),tasks:t('Assignments','Tareas','Devoirs'),meals:t('Meals','Comidas','Repas'),settings:t('Settings','Ajustes','Paramètres'),study:t('Focused study','Estudio concentrado','Étude concentrée'),winddown:t('Evening wind-down','Relajación nocturna','Retour au calme'),mealprep:t('Meal preparation','Preparar comidas','Préparer les repas'),recovery:t('Easy recovery walk','Caminata de recuperación','Marche de récupération'),save:t('Save','Guardar','Enregistrer'),add:t('Add','Añadir','Ajouter'),remove:t('Remove','Eliminar','Supprimer')});
 const persist=()=>{try{localStorage.setItem('forma-open-v1',JSON.stringify(s))}catch{notice=t('Local storage unavailable. Export your data before closing.','Almacenamiento no disponible. Exporta tus datos.','Stockage indisponible. Exportez vos données.')}};
 const day=()=>s.days[date]??(s.days[date]={priorities:[],checks:{},sleep:'',steps:'',energy:'',lift:'',planned:false});
-const blockTitle=b=>{const m=s.blueprint&&['breakfast','lunch','dinner'].includes(b.title)?menuForDay(b.date||date,(s.preferences||'')+' '+s.brief,s.mealChoices):null;return esc((words()[b.title]||b.title)+(m?' · '+m[b.title]:''))};
+const blockTitle=b=>{const m=['breakfast','lunch','dinner'].includes(b.title)?menuForDay(b.date||date,(s.preferences||'')+' '+s.brief,s.mealChoices):null;return esc((words()[b.title]||b.title)+(m?' · '+m[b.title]:''))};
 const dayEvents=()=>s.events.filter(e=>e.date===date||!e.date&&e.weekdays?.includes(new Date(date+'T12:00:00').getDay()));
 const list=(a,empty)=>a.length?a.join(''):'<div class="empty">'+esc(empty)+'</div>';
 const panel=(title,content,cls='')=>'<section class="panel '+cls+'"><h2>'+esc(title)+'</h2>'+content+'</section>';
@@ -23,7 +23,7 @@ function syncLabels(){
  $('language').value=s.language;document.documentElement.lang=['en','es','fr'][s.language];
  $('nav').innerHTML=['today','goals','week','training','meals','tasks','settings'].map(k=>'<button data-view="'+k+'" class="'+(k===view?'active':'')+'">'+esc(w[k])+'</button>').join('');
  $('heading').textContent=w[view];$('dateLabel').textContent=new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date(date+'T12:00:00'));
- $('setupButton').textContent=t('Personalize','Editar plan de vida','Modifier votre plan');
+ $('setupButton').textContent=t('Personalize','Personalizar','Personnaliser');
  $('setupTitle').textContent=t('Imagine your ideal life.','Imagina tu vida ideal.','Imaginez votre vie idéale.');
  $('setupHelp').textContent=t('Describe your ideal week. This rebuilds your goals, training split and original prompt schedule.','Describe tu semana para renovar metas y horarios.','Décrivez votre semaine pour revoir vos objectifs et horaires.');
  $('briefLabel').textContent=t('Your life, in your own words','Tu vida, en tus palabras','Votre vie, avec vos mots');
@@ -64,7 +64,21 @@ function composer(){
  return '<section class="panel compose"><h2>'+t('What’s on your mind?','¿Qué tienes en mente?','À quoi pensez-vous ?')+'</h2><textarea id="idea" aria-label="Goal or commitment" rows="3" placeholder="I want to learn guitar. I work Fridays 9am–2pm.">'+esc(draft)+'</textarea><div class="actions">'+button('suggest',t('Plan this','Planificar','Planifier'))+button('newBlock',t('+ Add time','+ Añadir hora','+ Ajouter une heure'),true)+'</div>'+
  (review?'<div class="proposal">'+insightPreview()+review.events.map(x=>'<strong>'+esc(x.title)+' · '+(x.weekdays||[]).map(i=>fmt(shift('2024-01-07',i),{weekday:'short'})).join(', ')+' · '+clock(x.start)+' – '+clock(x.end)+'</strong>').join('')+review.goals.map(g=>'<div><strong>'+esc(g)+'</strong><p>'+esc(stepsFor(g)[0])+'</p></div>').join('')+review.tasks.map(a=>'<p>'+esc(a.title)+' · '+esc(a.due)+'</p>').join('')+review.unparsed.map(x=>'<p class="danger">Check the time for '+esc(x)+'. Try “Mon 09:00–11:00 Class”.</p>').join('')+(review.goals.length||review.events.length||review.tasks.length?button('acceptIdea','Add to my plan'):'')+'</div>':'')+'</section>'
 }
+const pantry=['rolled oats','plain yogurt','milk','berries','apple','chicken','rice','tomatoes','peppers','carrots','peas','onion','garlic','lentils','brown rice','pepper','celery','olives','Italian dressing','mixed vegetables','beans or tofu','salsa','olive oil'];
+function ingredient(name){
+ const i=pantry.indexOf(name);
+ return i<0?'':'<span aria-hidden="true" class="ingredient" style="background-position:'+i%5*25+'% '+Math.floor(i/5)*25+'%"></span>'
+}
+function photo(name,cls){
+ const dish=recipeLibrary.find(r=>r.name===name);
+ return dish?'<img class="'+cls+'" src="./images/'+dish.id+'.webp" alt="" loading="lazy" decoding="async" width="762" height="506">':''
+}
+function menuLine(label,name){
+ return '<div class="menuItem">'+photo(name,'menuThumb')+'<div><small>'+esc(label)+'</small>'+esc(name)+'</div></div>'
+}
+function commitments(){return panel(t('Commitments','Compromisos fijos','Engagements fixes'),list(s.events.map(e=>'<div class="line"><span class="time">'+esc(clock(e.start)+'–'+clock(e.end))+'</span><div class="grow">'+esc(e.title)+'<div class="muted">'+esc(e.date||e.weekdays?.map(n=>new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'short'}).format(new Date(2024,0,7+n))).join(', '))+' · '+esc(e.source)+'</div></div><button class="secondary small" data-remove-event="'+esc(e.id)+'">'+words().remove+'</button></div>'),t('No commitments.','Sin compromisos.','Aucun engagement.')))}
 function timeline(){
+ const meals=menuForDay(date,(s.preferences||'')+' '+s.brief,s.mealChoices);
  const {rows,done,unplaced}=route(s,date),d=day(),now=new Date().toTimeString().slice(0,5),today=date===dayKey(),pct=rows.length?Math.round(done*100/rows.length):0;
  const next=rows.find(b=>!doneFor(b,d)&&(!today||b.end>now));
  const shown=rows.filter(b=>filter==='all'||filter==='open'&&!doneFor(b,d)||b.kind===filter);
@@ -73,14 +87,14 @@ function timeline(){
  const hero='<div class="lead"><div class="ring" style="--angle:'+pct*3.6+'deg"><strong>'+pct+'%</strong></div><div><span class="eyebrow">'+(next?(today&&next.start<=now?'Now':'Up next')+' · '+clock(next.start):fmt(date,{weekday:'long'}))+'</span><h2>'+lead+'</h2><p>'+done+' of '+rows.length+' complete</p></div>'+(next?'<button class="quick" data-tick="'+esc(next.key)+'" aria-label="Complete next block">✓</button>':'')+'</div>';
  const nav='<div class="actions dates">'+button('prev','‹',true)+label('','selectDate','date',date)+button('next','›',true)+button('backToday',words().today,true)+'</div>';
  const line=b=>{const on=doneFor(b,d),over=rows.some(x=>x!==b&&b.start<x.end&&b.end>x.start);
- return '<div class="slot '+(on?'checked ':'')+(next===b?'current':'')+'"><time>'+clock(b.start)+'</time><span class="glyph '+esc(b.kind)+'">'+kinds[b.kind]+'</span><button class="slotInfo" data-edit="'+esc(b.key)+'"><strong>'+title(b)+'</strong><small>'+clock(b.end)+' · '+esc(category(b.kind))+(over?' · Overlap':'')+'</small></button><button aria-label="Toggle '+esc(b.title)+'" aria-pressed="'+on+'" class="tick" data-tick="'+esc(b.key)+'">'+(on?'✓':'')+'</button></div>'};
+ return '<div class="slot '+(on?'checked ':'')+(next===b?'current':'')+'"><time>'+clock(b.start)+'</time><span class="glyph '+esc(b.kind)+'">'+((b.kind==='meal'&&!b.custom&&photo(meals[b.title],'dishIcon'))||kinds[b.kind])+'</span><button class="slotInfo" data-edit="'+esc(b.key)+'"><strong>'+title(b)+'</strong><small>'+clock(b.end)+' · '+esc(category(b.kind))+(over?' · Overlap':'')+'</small></button><button aria-label="Toggle '+esc(b.title)+'" aria-pressed="'+on+'" class="tick" data-tick="'+esc(b.key)+'">'+(on?'✓':'')+'</button></div>'};
  const select='<select id="filter" aria-label="Filter timeline">'+['all','open',...new Set(rows.map(x=>x.kind))].map(k=>'<option value="'+esc(k)+'" '+(filter===k?'selected':'')+'>'+({all:'All blocks',open:'Remaining'}[k]||esc(category(k)))+'</option>').join('')+'</select>';
  const schedule='<section class="panel agenda">'+nav+weekStrip()+'<div class="actions"><h2>'+t('Timeline','Horario','Agenda')+'</h2>'+select+'</div><div>'+list(shown.map(line),'No blocks in this view.')+'</div>'+button('newTime','+ Add a block',true)+(unplaced.length?fold('Couldn’t fit · '+unplaced.length,unplaced.map(x=>'<p>'+title(x)+'</p>').join('')):'')+(Object.values(d.edits||{}).some(x=>!x.goal)?button('resetDay','Restore suggested times',true):'')+'</section>';
  const log=fold('Daily check-in',label('Sleep (hours)','sleep','number',d.sleep,'min="0" max="24" step=".25"')+label('Steps','steps','number',d.steps,'min="0"')+label('Energy 1–5','energy','number',d.energy,'min="1" max="5"')+label('Training notes','lift','text',d.lift)+button('saveMetrics',words().save));
  const goal=s.goals.findIndex((_,i)=>nextStep(i).j>=0),due=s.tasks.filter(x=>!x.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))[0];
  const insight=unplaced.length?'A tight day. Move one flexible block to make space for '+blockTitle(unplaced[0])+'.':due?'Next assignment · '+esc(due.title)+' '+esc(due.due):goal>=0?esc(nextStep(goal).action):'Choose one thing you’d like to make time for.';
  const focus=panel(t('Your next step','Siguiente paso','Prochaine étape'),'<p>'+insight+'</p>'+go(due?'tasks':'goals',due?'Assignments':'Goals')+fold('Today’s priorities','<textarea id="dailyPriorities" rows="3" placeholder="One per line, up to four">'+esc(d.priorities.join('\n'))+'</textarea>'+button('generate','Update day'))+log);
- return hero+'<div class="dashboard">'+schedule+'<div class="stack">'+(s.goals.length?focus+composer():composer()+focus)+'</div></div>'
+ return hero+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+composer():composer()+focus)+'</div></div>'
 }
 function goalsView(){
  const cards=s.goals.map((g,i)=>{const {steps,j,action}=nextStep(i),n=steps.filter((_,k)=>s.milestones?.[i+'-'+k]).length;
@@ -98,7 +112,7 @@ $('editTime').onsubmit=e=>{
  if(!title)return $('blockName').focus();
  if(start>=end){$('blockEnd').setCustomValidity('Choose a later end time');return $('blockEnd').reportValidity()}
  $('timeEditor').close();change(()=>{
-  if(!editing){date=$('blockDate').value;s.events.push({id:uid(),title,start,end,date,source:'manual'});view='today'}
+  if(!editing){date=$('blockDate').value;s.events.push({id:uid(),title,start,end,date,source:'manual'});if(view!=='week')view='today'}
   else if(editing.kind==='fixed')Object.assign(s.events.find(x=>x.id===editing.id),{title,start,end});
   else (day().edits??={})[editing.key]={title,start,end,kind:editing.kind,custom:true};
   filter='all';notice=''
@@ -106,17 +120,36 @@ $('editTime').onsubmit=e=>{
 };
 $('screen').addEventListener('input',e=>{if(e.target.id==='idea'){draft=e.target.value;review=null;document.querySelector('.proposal')?.remove()}});
 function appearance(){
- return panel('Appearance','<div class="actions">'+['sage','sky','apricot','silver'].map(x=>'<button class="swatch '+x+'" data-theme="'+x+'" aria-pressed="'+((s.theme||'sage')===x)+'">'+x+'</button>').join('')+'</div>'+['compact','clock24'].map((x,i)=>'<label class="milestone"><input type="checkbox" data-option="'+x+'" '+(s[x]?'checked':'')+'>'+(i?'24-hour clock':'Compact timeline')+'</label>').join(''),'wide')
+ const buttons=(key,values,fallback)=>'<div class="choices">'+values.map(x=>'<button type="button" class="swatch '+x+'" data-'+key+'="'+x+'" aria-pressed="'+((s[key]||fallback)===x)+'">'+x+'</button>').join('')+'</div>';
+ return panel(t('Appearance','Apariencia','Apparence'),'<small>'+t('Surface','Fondo','Fond')+'</small>'+buttons('surface',['graphite','midnight','linen'],'graphite')+'<small>'+t('Accent color','Color','Couleur')+'</small>'+buttons('theme',['sage','sky','apricot','silver','iris','rose'],'sage')+['compact','clock24'].map((x,i)=>'<label class="milestone"><input type="checkbox" data-option="'+x+'" '+(s[x]?'checked':'')+'>'+(i?'24-hour clock':'Compact timeline')+'</label>').join(''),'wide')
 }
+function personalize(look){
+ $('lookTab').setAttribute('aria-pressed',String(look));
+ $('planTab').setAttribute('aria-pressed',String(!look));
+ $('lookOptions').hidden=!look;$('onboarding').hidden=look;
+ $('lookOptions').innerHTML=look?appearance()+button('closeLook',t('Done','Listo','Terminé')):'';
+}
+$('lookTab').onclick=()=>personalize(true);
+$('planTab').onclick=()=>personalize(false);
+function applyLook(el){
+ const key=el.dataset.surface?'surface':'theme';
+ change(()=>s[key]=el.dataset[key])
+}
+$('lookOptions').addEventListener('click',e=>{
+ const el=e.target.closest('button');if(!el)return;
+ if(el.id==='closeLook')return $('setup').close();
+ if(el.dataset.theme||el.dataset.surface){applyLook(el);personalize(true)}
+});
+$('lookOptions').addEventListener('change',e=>{
+ const el=e.target;if(el.dataset.option)change(()=>s[el.dataset.option]=el.checked)
+});
 function render(){
- document.documentElement.dataset.theme=s.theme||'sage';document.documentElement.dataset.compact=String(!!s.compact);document.body.dataset.view=view;
+ document.documentElement.dataset.surface=s.surface||'graphite';document.documentElement.dataset.theme=s.theme||'sage';document.documentElement.dataset.compact=String(!!s.compact);document.body.dataset.view=view;
  syncLabels();const w=words(),d=day(),c=categories(s.goals.join(' '));let html='';
- if(view==='today'){html=timeline();
+ if(view==='today'||view==='week'){html=timeline();
  }else if(view==='training'){
  const bp=s.blueprint,wd=new Date(date+'T12:00:00').getDay(),split=s.split[wd]||'Recovery',ws=workoutFor(split,bp?.equipment||'gym').map(e=>{const alt=d.swaps?.[e.id];return alt?{...e,...alt,id:e.id}:e}),log=d.workoutLog||{};
  html='<div class="grid">'+panel('Training week','<div class="week-cards">'+[1,2,3,4,5,6,0].map(i=>'<div class="week-card"><span class="muted">'+esc(new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'short'}).format(new Date(2024,0,7+i)))+'</span><strong>'+esc(s.split[i]||'Recovery')+'</strong></div>').join('')+'</div>'+button('editSplit','Edit training split',true)+'<p class="muted"><a href="'+sources.training+'" target="_blank" rel="noopener">ACSM training guidance</a> · <a href="'+sources.youth+'" target="_blank" rel="noopener">AAP youth training guidance</a></p>','hero')+panel(split+' · '+date,'<div class="row">'+button('prev','‹',true)+label('Date','selectDate','date',date)+button('next','›',true)+'</div>'+progress(ws.filter(e=>d.workoutDone?.[e.id]).length,ws.length)+(ws.length?'<p class="muted">Warm up gently, choose manageable resistance, leave repetitions in reserve, and stop for pain. A qualified coach should check technique, especially for young lifters.</p>'+ws.map((e,i)=>'<article class="exercise"><canvas width="260" height="156" data-pose="'+e.pose+'" data-muscle="'+e.primary+'" role="img" aria-label="'+esc(e.name+' start and finish schematic; highlighted area '+e.muscles)+'"></canvas><div><h3>'+esc(e.name)+'</h3><p class="muscles">'+esc(e.muscles)+'</p><div class="chip">'+e.sets+' sets · '+e.reps+' · rest '+e.rest+'</div><p class="muted">'+esc(e.cue)+'</p><label>Actual sets / reps / load<input data-workout="'+e.id+'" value="'+esc(log[e.id]||'')+'" placeholder="e.g. 2 × 10, comfortable weight"></label><label class="milestone"><input type="checkbox" data-workoutdone="'+e.id+'" '+(d.workoutDone?.[e.id]?'checked':'')+'> Completed</label><details><summary>Swap exercise</summary><label>Choose movement<select data-exercise="'+e.id+'"><option value="">'+esc(e.name)+'</option>'+availableExercises(bp?.equipment||'home').filter(a=>a.primary===e.primary&&a.name!==e.name).map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('')+'</select></label></details></div></article>').join(''):'<p class="muted">Rest, enjoy comfortable movement, and prepare for the next session.</p>'))+fold('Training notes','<p class="muted">The illustrations are simplified movement diagrams. Use the cues and learn proper form in person before loading unfamiliar exercises. Progress gradually when every repetition is controlled. </p>'+button('openBlueprint','Update goals and equipment',true))+'</div>';
- }else if(view==='week'){
- html='<div class="grid">'+composer()+panel(t('Commitments','Compromisos fijos','Engagements fixes'),list(s.events.map(e=>'<div class="line"><span class="time">'+esc(clock(e.start)+'–'+clock(e.end))+'</span><div class="grow">'+esc(e.title)+'<div class="muted">'+esc(e.date||e.weekdays?.map(n=>new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'short'}).format(new Date(2024,0,7+n))).join(', '))+' · '+esc(e.source)+'</div></div><button class="secondary small" data-remove-event="'+esc(e.id)+'">'+w.remove+'</button></div>'),t('No commitments.','Sin compromisos.','Aucun engagement.')))+'</div>'+weekStrip();
  }else if(view==='goals'){
  html=goalsView()+'<details id="splitPanel"><summary>Weekly training split</summary>'+
  panel(t('Weekly training split','Rutina semanal','Programme hebdomadaire'),[1,2,3,4,5,6,0].map(n=>label(new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'long'}).format(new Date(2024,0,7+n)), 'split'+n,'text',s.split[n]||'')).join('')+button('saveSplit',w.save))+'</details>';
@@ -124,7 +157,7 @@ function render(){
  html='<div class="grid">'+panel(w.tasks,progress(s.tasks.filter(x=>x.done).length,s.tasks.length)+list(s.tasks.map(a=>'<div class="line"><input aria-label="Completed" type="checkbox" data-task="'+esc(a.id)+'" '+(a.done?'checked':'')+'><div class="grow">'+esc(a.title)+'<div class="muted">'+esc(a.due||'—')+' · '+esc(a.minutes)+' min · '+esc(a.source)+'</div></div><button class="secondary small" data-remove-task="'+esc(a.id)+'">'+w.remove+'</button></div>'),t('No assignments.','Sin tareas.','Aucun devoir.')))+panel(t('Add a task','Añadir tarea','Ajouter une tâche'),label(t('Title','Título','Titre'),'taskTitle')+fold('Deadline & duration',label(t('Deadline','Fecha límite','Échéance'),'taskDue','date')+label(t('Estimated minutes','Minutos estimados','Minutes estimées'),'taskMinutes','number','45','min="15" max="180"'))+button('addTask',w.add))+'</div>';
  }else if(view==='meals'){
  const rs=selectRecipes((s.preferences||'')+' '+s.brief),selected=rs.filter(r=>s.mealChoices?.[r.id]!==false),shopping=[...new Set(selected.flatMap(r=>r.ingredients))].sort();
- html='<div class="grid">'+panel('Meal prep for the week','<p class="muted">Choose meals that fit your preferences and appetite. Suggested prep days: Sunday and Wednesday. Use these meals alongside other foods you enjoy; there are no restrictive calorie or body-size targets.</p>'+list(rs.map(r=>'<article class="recipe"><div class="line"><div class="grow"><h3>'+esc(r.name)+'</h3><span class="muted">'+esc(r.type+' · '+r.time+' min · '+r.source)+'</span></div><input type="checkbox" aria-label="Include '+esc(r.name)+'" data-mealchoice="'+r.id+'" '+(s.mealChoices?.[r.id]!==false?'checked':'')+'></div><p>'+esc(r.note)+'</p><p class="muted">'+esc(r.ingredients.join(', '))+'</p><a href="'+r.url+'" target="_blank" rel="noopener">View complete recipe</a></article>'),'None of the current recipes match. Add a preferred recipe to your notes.')+'<p class="muted">Check each recipe for allergens and substitutions. Preferences are recognized by keywords only.</p>')+panel('Seven-day meal ideas','<div class="menu-week">'+Array.from({length:7},(_,i)=>{const x=new Date(date+'T12:00:00');x.setDate(x.getDate()+i);const key=dayKey(x),m=menuForDay(key,(s.preferences||'')+' '+s.brief,s.mealChoices);return '<div class="recipe"><h3>'+esc(new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'long'}).format(x))+'</h3><p>Breakfast · '+esc(m.breakfast)+'</p><p>Lunch · '+esc(m.lunch)+'</p><p>Dinner · '+esc(m.dinner)+'</p></div>'}).join('')+'</div>')+panel('Shopping & preparation','<p class="muted">Suggested grocery checklist for your chosen recipes. Adjust amounts for household size and appetite.</p>'+list(shopping.map(x=>'<label class="milestone"><input type="checkbox" data-grocery="'+esc(x)+'" '+(s.grocery?.[x]?'checked':'')+'>'+esc(x)+'</label>'),'Select a recipe first.')+'<div class="recipe"><h3>Prep routine</h3><p>Sunday: make the first batch, portion into shallow containers, refrigerate or freeze. Wednesday: refresh ingredients and prepare another batch. Use refrigerated leftovers within 3–4 days. Refrigerate promptly, within two hours.</p><a href="'+sources.storage+'" target="_blank" rel="noopener">USDA food-safety guidance</a></div><label>Meal notes<textarea id="mealNote" rows="5">'+esc(s.mealNote||'')+'</textarea></label>'+button('saveMeal',w.save))+'</div>';
+ html='<div class="grid">'+panel('Meal prep for the week','<p class="muted">Choose meals that fit your preferences and appetite. Suggested prep days: Sunday and Wednesday. Use these meals alongside other foods you enjoy; there are no restrictive calorie or body-size targets.</p>'+list(rs.map(r=>'<article class="recipe">'+photo(r.name,'dishCover')+'<div class="line"><div class="grow"><h3>'+esc(r.name)+'</h3><span class="muted">'+esc(r.type+' · '+r.time+' min · '+r.source)+'</span></div><input type="checkbox" aria-label="Include '+esc(r.name)+'" data-mealchoice="'+r.id+'" '+(s.mealChoices?.[r.id]!==false?'checked':'')+'></div><p>'+esc(r.note)+'</p><p class="muted">'+esc(r.ingredients.join(', '))+'</p><a href="'+r.url+'" target="_blank" rel="noopener">View complete recipe ↗</a></article>'),'None of the current recipes match. Add a preferred recipe to your notes.')+'<p class="muted">Photos show serving ideas. Check recipes for allergens and substitutions. <a href="https://github.com/EVDOOKY/forma-open/blob/main/PHOTOS.md" target="_blank" rel="noopener">Photo credits</a></p>')+panel('Seven-day meal ideas','<div class="menu-week">'+Array.from({length:7},(_,i)=>{const x=new Date(date+'T12:00:00');x.setDate(x.getDate()+i);const key=dayKey(x),m=menuForDay(key,(s.preferences||'')+' '+s.brief,s.mealChoices);return '<div class="recipe"><h3>'+esc(new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'long'}).format(x))+'</h3>'+menuLine(words().breakfast,m.breakfast)+menuLine(words().lunch,m.lunch)+menuLine(words().dinner,m.dinner)+'</div>'}).join('')+'</div>')+panel('Shopping & preparation','<p class="muted">Suggested grocery checklist for your chosen recipes. Adjust amounts for household size and appetite.</p>'+list(shopping.map(x=>'<label class="milestone"><input type="checkbox" data-grocery="'+esc(x)+'" '+(s.grocery?.[x]?'checked':'')+'>'+ingredient(x)+esc(x)+'</label>'),'Select a recipe first.')+'<div class="recipe"><h3>Prep routine</h3><p>Sunday: make the first batch, portion into shallow containers, refrigerate or freeze. Wednesday: refresh ingredients and prepare another batch. Use refrigerated leftovers within 3–4 days. Refrigerate promptly, within two hours.</p><a href="'+sources.storage+'" target="_blank" rel="noopener">USDA food-safety guidance</a></div><label>Meal notes<textarea id="mealNote" rows="5">'+esc(s.mealNote||'')+'</textarea></label>'+button('saveMeal',w.save))+'</div>';
  }else{
  html='<div class="grid">'+appearance()+panel(t('Google Calendar','Google Calendar','Google Calendar'),'<p class="muted">'+esc(t('Connect your Google account to import calendar events. Read-only access; refreshes while this tab is open.','Conecta tu cuenta de Google para importar eventos. Acceso de solo lectura.','Connectez votre compte Google pour importer des événements. Accès en lecture seule.'))+'</p>'+(hostedGoogleClientId?'':label('OAuth client ID','clientId','text',s.clientId))+button('googleConnect',googleToken?t('Refresh Google Calendar','Actualizar Google Calendar','Actualiser Google Calendar'):t('Connect Google Calendar','Conectar Google Calendar','Connecter Google Calendar'))+button('googleDisconnect',t('Disconnect','Desconectar','Déconnecter'),true))+
  panel('Canvas LMS','<p class="muted">'+esc(t('Use your school’s HTTPS Canvas URL and a personal access token. The token stays in memory; if your school blocks cross-origin requests, use the calendar export below.','Usa la URL HTTPS de Canvas y un token personal. El token no se guarda.','Utilisez l’URL HTTPS Canvas et un jeton personnel. Le jeton n’est pas enregistré.'))+'</p>'+label(t('School Canvas URL','URL de Canvas','URL Canvas'),'canvasOrigin','url',s.canvasOrigin,'placeholder="https://school.instructure.com"')+label(t('Access token','Token de acceso','Jeton d’accès'),'canvasToken','password','','autocomplete="off"')+button('canvasConnect',t('Connect / refresh','Conectar / actualizar','Connecter / actualiser'))+button('canvasDisconnect',t('Disconnect','Desconectar','Déconnecter'),true))+
@@ -138,12 +171,13 @@ function render(){
 function change(fn){fn();persist();render()}
 function status(msg){notice=msg;render()}
 function move(n){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);date=dayKey(d);render()}
-$('nav').addEventListener('click',e=>{if(e.target.dataset.view){view=e.target.dataset.view;notice='';render()}});
+$('nav').addEventListener('click',e=>{if(e.target.dataset.view){if(e.target.dataset.view==='today'&&view!=='today')date=dayKey();filter='all';view=e.target.dataset.view;notice='';render()}});
 $('language').onchange=()=>change(()=>s.language=Number($('language').value));
-$('setupButton').onclick=()=>{$('brief').value=s.brief;$('preferences').value=s.preferences||'';$('start').value=s.start;$('end').value=s.end;$('setup').showModal()};
+$('setupButton').onclick=()=>openSetup(true);
+function openSetup(look){personalize(look);$('brief').value=s.brief;$('preferences').value=s.preferences||'';$('start').value=s.start;$('end').value=s.end;$('setup').showModal()};
 $('cancelSetup').onclick=()=>$('setup').close();
 $('exampleBrief').onclick=()=>{$('brief').value='I want to get excellent grades, grow stronger, and have more energy. I am 20 and have been lifting for a year. I train 4 days a week. Class Tue Thu 13:30–14:50. Work Fri 09:00–14:00. I like chicken, rice and berries, and have gym access. Wake up at 7am and go to bed at 10pm.'};
-$('onboarding').onsubmit=e=>{e.preventDefault();if($('start').value>=$('end').value){$('end').setCustomValidity('End must be after start');$('end').reportValidity();return}$('end').setCustomValidity('');const p=buildProfile($('brief').value,{start:$('start').value,end:$('end').value,preferences:$('preferences').value});change(()=>{s.brief=$('brief').value;s.preferences=p.preferences;s.start=p.start;s.end=p.end;s.goals=p.goals;s.split=p.split;s.blueprint={...p,events:undefined,tasks:undefined,goals:undefined,preferences:undefined,split:undefined};s.milestones={};s.events=[...s.events.filter(x=>x.source!=='prompt'),...p.events.map(x=>({...x,source:'prompt'})).filter(e=>!s.events.some(x=>x.source!=='prompt'&&x.title===e.title&&x.start===e.start&&x.end===e.end&&String(x.weekdays)===String(e.weekdays)))];s.tasks=[...s.tasks,...p.tasks.filter(e=>!s.tasks.some(x=>x.title===e.title&&x.due===e.due))];s.unparsed=p.unparsed;view='today';notice=p.unparsed.length?'Check these times · '+p.unparsed.join(', '):'Your week is ready.'});$('setup').close()};
+$('onboarding').onsubmit=e=>{e.preventDefault();if($('start').value>=$('end').value){$('end').setCustomValidity('End must be after start');$('end').reportValidity();return}$('end').setCustomValidity('');const p=buildProfile($('brief').value,{start:$('start').value,end:$('end').value,preferences:$('preferences').value});change(()=>{s.brief=$('brief').value;s.preferences=p.preferences;s.start=p.start;s.end=p.end;s.goals=p.goals;s.split=p.split;s.blueprint={...p,events:undefined,tasks:undefined,goals:undefined,preferences:undefined,split:undefined};s.milestones={};s.events=[...s.events.filter(x=>x.source!=='prompt'),...p.events.map(x=>({...x,source:'prompt'})).filter(e=>!s.events.some(x=>x.source!=='prompt'&&x.title===e.title&&x.start===e.start&&x.end===e.end&&String(x.weekdays)===String(e.weekdays)))];s.tasks=[...s.tasks,...p.tasks.filter(e=>!s.tasks.some(x=>x.title===e.title&&x.due===e.due))];s.unparsed=p.unparsed;filter='all';if(view!=='week')view='today';notice=p.unparsed.length?'Check these times · '+p.unparsed.join(', '):'Your week is ready.'});$('setup').close()};
 
 $('end').oninput=()=>$('end').setCustomValidity('');
 function download(name,body){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -156,9 +190,9 @@ async function canvasRefresh(){if(!canvasToken)return;const origin=new URL(s.can
 $('screen').addEventListener('change',e=>{const el=e.target;if(el.id==='filter'){filter=el.value;render();return}if(el.dataset.option)return change(()=>s[el.dataset.option]=el.checked);if(el.id==='selectDate'&&el.value){date=el.value;render()}if(el.dataset.block)change(()=>day().checks[el.dataset.block]=el.checked);if(el.dataset.milestone)change(()=>{s.milestones??={};s.milestones[el.dataset.milestone]=el.checked});if(el.dataset.mealchoice)change(()=>{s.mealChoices??={};s.mealChoices[el.dataset.mealchoice]=el.checked});if(el.dataset.grocery){s.grocery??={};s.grocery[el.dataset.grocery]=el.checked;persist()}if(el.dataset.exercise&&el.value){const alt=availableExercises(s.blueprint?.equipment||'home').find(a=>a.id===el.value);if(alt)change(()=>{day().swaps??={};day().swaps[el.dataset.exercise]=alt});return}if(el.dataset.workout){day().workoutLog??={};day().workoutLog[el.dataset.workout]=el.value;persist()}if(el.dataset.workoutdone){day().workoutDone??={};day().workoutDone[el.dataset.workoutdone]=el.checked;persist();const bar=document.querySelector("#screen progress");if(bar)bar.value=document.querySelectorAll("[data-workoutdone]:checked").length}if(el.dataset.task)change(()=>{const task=s.tasks.find(x=>x.id===el.dataset.task);if(task)task.done=el.checked})});
 $('screen').addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el)return;const id=el.id;const val=x=>$(x)?.value?.trim()||'';const w=words();
- if(el.dataset.theme)return change(()=>s.theme=el.dataset.theme);
+ if(el.dataset.theme||el.dataset.surface)return applyLook(el);
  if(el.dataset.go){view=el.dataset.go;notice='';render();return}
- if(el.dataset.pick||id==='backToday'){if(view==='week')view='today';date=el.dataset.pick||dayKey();filter='all';notice='';render();return}
+ if(el.dataset.pick||id==='backToday'){date=el.dataset.pick||dayKey();filter='all';notice='';render();return}
  if(el.dataset.tick)return change(()=>{
   const b=route(s,date).rows.find(x=>x.key===el.dataset.tick),d=day(),on=!doneFor(b,d);
   delete d.checks[b.start+'|'+b.title];d.checks[b.key]=on;
@@ -193,7 +227,7 @@ $('screen').addEventListener('click',async e=>{
    if(!Object.values(s.split).some(x=>x&&!/recovery/i.test(x)))s.split=review.split;
    s.blueprint={...s.blueprint,wantsFitness:true,equipment:review.equipment};
   }
-  view=review.goals.length?'goals':'week';draft=review.unparsed.join('\n');review=null;notice='Plan updated.';
+  filter='all';view=view==='week'||review.events.length?'week':review.goals.length?'goals':'week';draft=review.unparsed.join('\n');review=null;notice='Plan updated.';
  });
  if(el.dataset.achieve)return change(()=>(s.milestones??={})[el.dataset.achieve]=true);
  if(el.dataset.book!==undefined){
@@ -212,7 +246,7 @@ $('screen').addEventListener('click',async e=>{
   for(const x of s.events)if(x.goal===goal){delete x.goal;delete x.step}
  });
  if(el.dataset.date){date=el.dataset.date;view='today';render();return}
- if(id==='openBlueprint')return $('setupButton').click();
+ if(id==='openBlueprint')return openSetup(false);
  if(id==='editSchedule'){view='week';render();return}
  if(id==='editSplit'){view='goals';render();$('splitPanel').open=true;$('splitPanel').scrollIntoView();return}
  if(el.dataset.swap){const old=el.dataset.swap,choices=workoutFor('Full body A','home');const alt=choices.find(x=>x.primary===workoutFor(s.split[new Date(date+'T12:00:00').getDay()],s.blueprint?.equipment||'gym').find(x=>x.id===old)?.primary);if(!alt||alt.id===old)return status('No matching swap in the current library. You can edit your split.');return change(()=>{day().swaps??={};if(day().swaps[old])delete day().swaps[old];else day().swaps[old]=alt})}
