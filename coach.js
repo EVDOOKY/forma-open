@@ -98,7 +98,7 @@ export function milestones(goals){
  out.push({goal,steps});
  }return out;
 }
-export function wholeDay({date,events=[],tasks=[],split={},goals=[],priorities=[],start='07:00',end='22:00',earliest='00:00',wantsFitness=true,edits={}}){
+export function wholeDay({trainingMinutes=50,date,events=[],tasks=[],split={},goals=[],priorities=[],start='07:00',end='22:00',earliest='00:00',wantsFitness=true,edits={}}){
  const weekday=new Date(date+'T12:00:00').getDay(),f=categories(goals.join(' ')),busy=events.filter(e=>e.start&&e.end).map(({date,weekdays,start,end})=>({...(date?{date}:{weekdays}),start,end})),blocks=[],unplaced=[];
  const later=(a,b)=>a>b?a:b,earlier=(a,b)=>a<b?a:b;
  function add(title,minutes,kind,preferred=null,windowEnd=null,id=null){
@@ -112,10 +112,11 @@ export function wholeDay({date,events=[],tasks=[],split={},goals=[],priorities=[
  const due=tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));for(const item of due.slice(0,2))add(item.title,Math.min(item.minutes||45,90),'study','09:00','18:00',item.id);
  for(const [i,title] of priorities.filter(Boolean).slice(0,4).entries())add(title,30,'priority',null,null,'daily-'+i+'-'+title);
  if(f.study&&!due.length)add('study',50,'study','09:00','18:00');
- if(wantsFitness&&split[weekday]&&!/rest|off|recover/i.test(split[weekday]))add(split[weekday],50,'training','15:00','20:00');else add('recovery',25,'recovery','15:00','20:00');
+ if(wantsFitness&&split[weekday]&&!/rest|off|recover/i.test(split[weekday]))add(split[weekday],trainingMinutes,'training','15:00','20:00');else add('recovery',25,'recovery','15:00','20:00');
  if([0,3].includes(weekday))add('mealprep',60,'prep','10:00','19:00');
  if(!f.study&&goals.length)add('goalwork',45,'priority','09:00','18:00');
  const last=Number(end.slice(0,2))*60+Number(end.slice(3))-45;
  if(last>=0)add('winddown',30,'routine',String(Math.floor(last/60)).padStart(2,'0')+':'+String(last%60).padStart(2,'0'),end);
  return {blocks:blocks.sort((a,b)=>a.start.localeCompare(b.start)),unplaced};
 }
+
