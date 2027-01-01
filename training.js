@@ -108,47 +108,80 @@ function key(label){
 }
 const equip=s=>s.gear||(s.blueprint?.equipment==='home'?'H':'G');
 const fits=(x,gear)=>gear==='G'||x.gear==='H'||x.gear===gear;
-export const clips={
- "bench": "dumbbell-bench-press",
- "barbell": "barbell-bench-press",
- "incline": "incline-dumbbell-bench-press",
- "floor": "push-up",
- "row": "tripod-dumbbell-row",
- "bent": "bent-over-dumbbell-row",
- "cable": "seated-cable-row",
- "pad": "machine-row",
- "pulldown": "lat-pull-down",
- "neutral": "v-bar-pull-down",
- "press": "seated-dumbbell-press",
- "lateral": "dumbbell-lateral-raise",
- "fly": "bent-over-dumbbell-reverse-fly",
- "reverse": "machine-reverse-fly",
- "curl": "alternating-standing-dumbbell-curl",
- "hammer": "standing-hammer-curl",
- "cablecurl": "cable-curl",
- "vpress": "cable-tricep-extension-with-v-bar",
- "kick": "tricep-kickback",
- "squat": "dumbbell-goblet-squat",
- "legpress": "leg-press",
- "hack": "machine-hack-squat",
- "hinge": "dumbbell-romanian-deadlift",
- "bulgarian": "bulgarian-split-squat",
- "walk": "dumbbell-walking-lunge",
- "bridge": "bodyweight-glute-bridge",
- "hipbar": "barbell-hip-thrust",
- "seatedcurl": "seated-leg-curl",
- "pronecurl": "leg-curl",
- "calf": "bodyweight-standing-calf-raise",
- "machinecalf": "standing-machine-calf-raise",
- "deadbug": "dead-bug"
+const tutorials={
+ "machinecalf": "MAMzF7iZNkc",
+ "pronecurl": "SbSNUXPRkc8",
+ "seatedcurl": "_2Kd0d-JEUM",
+ "bench": "AduT4Eq-iP0",
+ "barbell": "CayG6UYqL8g",
+ "incline": "oZVCBM9f8Eo",
+ "chestpress": "pLofEAcfsO8",
+ "pushup": "yAbg3_pJKvw",
+ "floor": "WDIpL0pjun0",
+ "floorpress": "T0Y3OBF1bNI",
+ "row": "Ccs4xNjkxdA",
+ "bent": "6gvmcqr226U",
+ "cable": "lJoozxC0Rns",
+ "pad": "kBiaTHyKH0Y",
+ "towel": "WB7jIOz6i7g",
+ "pulldown": "JGeRYIZdojU",
+ "chin": "bs02BThv4Lc",
+ "neutral": "E1FK9APxk54",
+ "press": "rO_iEImwHyo",
+ "standing": "6eDlfTDb7Po",
+ "shoulder": "Gkk-6q7Rq-s",
+ "lateral": "PzsMitRdI_8",
+ "latcable": "epjuphvl0is",
+ "seatedraise": "xDrYB81QXmY",
+ "bandrow": "tl9GV1DjwYs",
+ "proneT": "DQOdVlhZQAk",
+ "fly": "unjx98CZqbQ",
+ "reverse": "R63UajjKfnM",
+ "curl": "mwMcJtuGbE0",
+ "hammer": "BRVDS6HVR9Q",
+ "cablecurl": "GNlopToAZyg",
+ "vpress": "k4Rl9WksA5o",
+ "rope": "fvIVljEvqYY",
+ "bar": "8JBHlaS7Dkk",
+ "kick": "ol_34Vwh510",
+ "lying": "KQFC959hyug",
+ "squat": "9W5KAqHfDe8",
+ "legpress": "q4W4_VJbKW0",
+ "hack": "scs5XcsZuc8",
+ "bodySquat": "vm1iZ16jJ3k",
+ "chair": "rvpC9QkTc3Y",
+ "hinge": "hQgFixeXdZo",
+ "stagger": "NX0LeQlXZe4",
+ "pullthrough": "4oZ_0_bQcOg",
+ "good": "GL-BGzvJAgQ",
+ "wall": "seMtcXDB3uQ",
+ "bulgarian": "p0ZwhGPfJe8",
+ "walk": "I_rMQRrwseI",
+ "lunge": "xrPteyQLGAo",
+ "split": "REflwhg0jNs",
+ "dsplit": "yAsy-VHC9VM",
+ "bridge": "tqp5XQPpTxY",
+ "pausebridge": "U8vs8YrwEbI",
+ "hipbar": "Zp26q4BY5HE",
+ "thrust": "UlljOYPM57U",
+ "calf": "Wh8EXjjr6JU",
+ "onecalf": "IphGZ8OlfYg",
+ "plank": "s6coxb732BA",
+ "deadbug": "bxn9FBrt4-A"
 };
+const loops={barbell:'barbell-bench-press',pulldown:'lat-pull-down',hinge:'dumbbell-romanian-deadlift'};
+export const clips=tutorials;
 function video(x){
- const slug=clips[x.id];
- if(!slug)return '<p class="noFilm">Technique guide · No matching video for this variation.</p>';
+ const code=tutorials[x.id];
+ if(!code)return '<p class="noFilm">Technique guide · No matching video for this variation.</p>';
+ const link='<a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/watch?v='+code+'">Watch '+x.name+' tutorial on YouTube ↗</a>';
+ const tutorial='<iframe title="'+x.name+' technique tutorial" src="https://www.youtube-nocookie.com/embed/'+code+'?playsinline=1&rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+ const slug=loops[x.id];
+ if(!slug)return '<div class="film">'+tutorial+link+'</div>';
  const path='namnq/workout-free-videos@v2.2.0/media/video/'+slug+'.mp4';
  const url='https://cdn.jsdelivr.net/gh/'+path;
  const alt='https://raw.githubusercontent.com/'+path.replace('@','/');
- return '<div class="film"><video id="repVideo" aria-label="'+x.name+' demonstration" muted loop controls playsinline preload="auto" src="'+url+'" data-alt="'+alt+'"></video><div class="actions"><button data-rate="0.5" aria-pressed="false">½ speed</button><button data-rate="1" aria-pressed="true">1×</button><button id="replayRep">Replay</button></div><small id="filmStatus" role="status"></small><small><a target="_blank" rel="noopener" href="'+alt+'">Open video</a> · <a target="_blank" rel="noopener" href="https://github.com/namnq/workout-free-videos">Workout Free Videos · CC0</a></small></div>'
+ return '<div class="film"><video id="repVideo" aria-label="'+x.name+' demonstration" muted loop controls playsinline preload="auto" src="'+url+'" data-alt="'+alt+'"></video><div class="actions"><button data-rate="0.5" aria-pressed="false">½ speed</button><button data-rate="1" aria-pressed="true">1×</button><button id="replayRep">Replay</button></div><small id="filmStatus" role="status"></small><small>Illustrative loop · <a target="_blank" rel="noopener" href="https://github.com/namnq/workout-free-videos">Workout Free Videos · CC0</a></small><details><summary>Instructor tutorial</summary>'+tutorial+'</details>'+link+'</div>'
 }
 const isolation=new Set(['lateral','latcable','seatedraise','curl','hammer','cablecurl','rope','bar','vpress','reverse','seatedcurl','pronecurl','machinecalf']);
 function target(x,j){

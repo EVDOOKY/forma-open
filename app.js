@@ -3,7 +3,7 @@ import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=film2';
 import {shift,stepsFor,route,opening} from './guide.js?v=growth1';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
 import {recipeLibrary,buildProfile,wholeDay,milestones,selectRecipes,menuForDay,sources} from './coach.js?v=44e9b77';
-import {training,plans,session,detail,preview} from './training.js?v=film1';
+import {training,plans,session,detail,preview} from './training.js?v=coach3';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hostedGoogleClientId=location.origin==='https://evdooky.github.io'?'561339873856-5h20pbaaj9u4dakpj843uhv01kni7mj4.apps.googleusercontent.com':'';
@@ -404,7 +404,7 @@ function startFilm(){
  };
  if(v.error)v.onerror();else play()
 }
-$('liftDialog').onclose=()=>{const v=$('repVideo');if(v?.pause){v.onerror=null;v.pause();v.removeAttribute('src');v.load()}};
+$('liftDialog').onclose=()=>{$('liftDialog').querySelectorAll('iframe').forEach(f=>f.remove());const v=$('repVideo');if(v?.pause){v.onerror=null;v.pause();v.removeAttribute('src');v.load()}};
 $('liftDialog').onclick=e=>{
  if(e.target.id==='closeLift')return $('liftDialog').close();
  const v=$('repVideo');if(!v)return;

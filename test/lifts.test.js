@@ -28,7 +28,7 @@ console.log(unique.size,'exercises',tests,'swap cases passed')
 for(const plan of Object.values(plans))for(let i=0;i<7;i++){
  const s={days:{},gear:'G',growth:true,split:{[(i+1)%7]:plan[i]}}
  for(const x of session(s,'2027-01-'+String(4+i).padStart(2,'0')).list){
- assert(videoClips[x.id]&&detail(x.id).includes(videoClips[x.id]+'.mp4'),x.id)
+ assert(videoClips[x.id]&&detail(x.id).includes('youtube-nocookie.com/embed/'+videoClips[x.id]),x.id)
  covered.add(x.id)
  }
 }

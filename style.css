@@ -310,3 +310,6 @@ main,.dashboard>*,.goalsgrid>*,.stack,.agenda,.slotInfo{min-width:0}
 .setLine .effort{font-weight:600;line-height:1.2;font-size:12px;text-align:center}
 .setLine input:not([type=checkbox]){padding:9px 5px}
 @media(max-width:400px){.setLine{grid-template-columns:14px minmax(0,1.2fr) minmax(0,1fr) 43px 26px;gap:4px}}
+.film iframe{display:block;width:100%;aspect-ratio:16/9;border:none;border-radius:14px;background:#070b0d;margin:12px 0}
+.film>a{display:block;margin:14px 0;font-size:14px}
+.film details{margin:14px 0}
