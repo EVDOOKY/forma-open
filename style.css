@@ -293,3 +293,12 @@ main,.dashboard>*,.goalsgrid>*,.stack,.agenda,.slotInfo{min-width:0}
 #liftDialog button{color:#fff;background:#25323e}
 .muscleMap{display:block;margin:12px auto;width:100%;height:min(37vh,330px);border-radius:18px;background:#0c1319}
 @media(max-width:660px){.liftDays{grid-template-columns:repeat(4,minmax(0,1fr))}.liftDays button{padding:10px 2px}.liftDays small{font-size:10px}.gym .panel{padding:14px}}
+.liftPath{display:block;width:100%;background:#0b1117;border-radius:16px;margin:14px auto}
+#liftDialog{max-width:min(94vw,630px);width:630px}
+.tech li{margin:10px 0;color:#dee8ee}
+.tech li::marker{color:#6ce2b5;font-weight:700}
+.program h2{margin-top:8px}
+.program details{margin:18px 0}
+.previewDay{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.previewDay small{display:block;margin-top:5px;line-height:1.6;color:var(--steel)}
+.liftTarget{border-left:2px solid var(--accent);padding-left:10px;font-size:14px}
