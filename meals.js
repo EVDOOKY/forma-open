@@ -1,3 +1,4 @@
+import {pairing} from './fuel.js?v=bb1';
 import {macros,reference,rankTraining} from './nutrition.js';
 import {recipeLibrary} from './coach.js?v=44e9b77';
 const units=new Set('cup cups tbsp tsp oz slices slice clove cloves stalk leaves can'.split(' '));
@@ -116,12 +117,14 @@ function mains(pool){
 const fits=(r,slot)=>(slot==='breakfast')===(r.type==='Breakfast');
 export function menu(s,date,pool=allowed(s)){
  const day=Math.floor(Date.parse(date+'T00:00:00Z')/86400000),out={};
+ const paired=s.pairMeals?pairing(s,date):null;
  for(const slot of slots){
   let choices=pool.filter(r=>fits(r,slot));
   const logged=s.days?.[date]?.foodLog?.[slot];
   if(logged?.id&&dishes.some(r=>r.id===logged.id)){out[slot]=dishes.find(r=>r.id===logged.id);continue}
   const id=s.picks?.[date+':'+slot];
   const pinned=choices.find(r=>r.id===id);
+  const pair=paired?choices.find(r=>r.id===paired[slots.indexOf(slot)]):null;
   choices=mains(choices);
   if(s.trainingMeals){
    const ranked=rankTraining(choices,reference(s.nutrition));
@@ -140,7 +143,7 @@ export function menu(s,date,pool=allowed(s)){
   const index=slot==='breakfast'?day:day*2+(slot===(day%2?'lunch':'dinner')?1:0);
   const offset=((index%choices.length)+choices.length)%choices.length;
   const other=slot==='dinner'?out.lunch:slot==='lunch'?choices.find(r=>r.id===s.picks?.[date+':dinner']):null;
-  out[slot]=pinned||(choices[offset]===other&&choices.length>1?choices[(offset+1)%choices.length]:choices[offset])
+  out[slot]=pinned||(pair&&pair!==other?pair:null)||(choices[offset]===other&&choices.length>1?choices[(offset+1)%choices.length]:choices[offset])
  }
  return out
 }

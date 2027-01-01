@@ -313,3 +313,7 @@ main,.dashboard>*,.goalsgrid>*,.stack,.agenda,.slotInfo{min-width:0}
 .film iframe{display:block;width:100%;aspect-ratio:16/9;border:none;border-radius:14px;background:#070b0d;margin:12px 0}
 .film>a{display:block;margin:14px 0;font-size:14px}
 .film details{margin:14px 0}
+.fuelList summary{margin-bottom:14px}
+.fuelList button[data-read]{display:grid;gap:5px;min-width:0;text-align:left;width:100%;padding:12px 14px;margin:8px 0;white-space:normal}
+.fuelList small{color:var(--steel)}
+@media(min-width:950px){.fuelList button[data-read]{display:inline-grid;width:32%;vertical-align:top;margin-right:1%;min-height:124px}.fuelList button#gymFood{display:block}}

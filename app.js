@@ -1,18 +1,27 @@
+import {dayType} from './fuel.js?v=bb1';
 import {macros,measureData,totals,reference,logMeal} from './nutrition.js';
-import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=film2';
-import {shift,stepsFor,route,opening} from './guide.js?v=growth1';
+import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=bb1';
+import {shift,stepsFor,route,opening} from './guide.js?v=bb1';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
-import {recipeLibrary,buildProfile,wholeDay,milestones,selectRecipes,menuForDay,sources} from './coach.js?v=44e9b77';
-import {training,plans,session,detail,preview} from './training.js?v=coach3';
+import {recipeLibrary,buildProfile,wholeDay,milestones,selectRecipes,menuForDay,sources} from './coach.js?v=bb1';
+import {training,plans,session,detail,preview} from './training.js?v=bb1';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hostedGoogleClientId=location.origin==='https://evdooky.github.io'?'561339873856-5h20pbaaj9u4dakpj843uhv01kni7mj4.apps.googleusercontent.com':'';
 const fresh=()=>({blueprint:null,mealChoices:{},language:0,brief:'',preferences:'',goals:[],events:[],tasks:[],split:{},days:{},start:'07:00',end:'22:00',clientId:'',canvasOrigin:'',unparsed:[]});
-let s=fresh();try{s={...s,...JSON.parse(localStorage.getItem('forma-open-v1')||'{}')}}catch{}
-let view='today',date=dayKey(),notice='',googleToken='',canvasToken='',autoSync=null,canvasSync=null;
+const demo=new URLSearchParams(location.search).get('demo')==='bodybuilding';
+const storage=()=>demo?sessionStorage:localStorage;
+const storageKey=demo?'forma-training-preview-v1':'forma-open-v1';
+let s=fresh();
+if(demo){
+ const split=plans['Upper / Lower / Pull / Push / Legs · 5 days'];
+ Object.assign(s,{welcomed:true,brief:'I train 5 days a week.',gear:'G',growth:true,cardio:'off',pairMeals:true,split:Object.fromEntries(split.map((x,i)=>[(i+1)%7,x||'Recovery']))});
+}
+try{s={...s,...JSON.parse(storage().getItem(storageKey)||'{}')}}catch{}
+let view=demo?'training':'today',date=dayKey(),notice='',googleToken='',canvasToken='',autoSync=null,canvasSync=null;
 const t=(a,b=a,c=a)=>[a,b,c][s.language]||a;
 const words=()=>({roadmap:t('Blueprint','Plan de vida','Feuille de route'),training:t('Training','Entrenamiento','Entraînement'),morning:t('Morning routine','Rutina matutina','Routine du matin'),breakfast:t('Breakfast','Desayuno','Petit-déjeuner'),lunch:t('Lunch','Almuerzo','Déjeuner'),dinner:t('Dinner','Cena','Dîner'),goalwork:t('Work on a long-term goal','Trabaja en una meta','Travail sur un objectif'),today:t('Today','Hoy','Aujourd’hui'),week:t('Schedule','Horario','Agenda'),goals:t('Goals','Objetivos','Objectifs'),tasks:t('Assignments','Tareas','Devoirs'),meals:t('Meals','Comidas','Repas'),settings:t('Settings','Ajustes','Paramètres'),study:t('Focused study','Estudio concentrado','Étude concentrée'),winddown:t('Evening wind-down','Relajación nocturna','Retour au calme'),mealprep:t('Meal preparation','Preparar comidas','Préparer les repas'),recovery:t('Easy recovery walk','Caminata de recuperación','Marche de récupération'),save:t('Save','Guardar','Enregistrer'),add:t('Add','Añadir','Ajouter'),remove:t('Remove','Eliminar','Supprimer')});
-const persist=()=>{try{localStorage.setItem('forma-open-v1',JSON.stringify(s))}catch{notice=t('Local storage unavailable. Export your data before closing.','Almacenamiento no disponible. Exporta tus datos.','Stockage indisponible. Exportez vos données.')}};
+const persist=()=>{try{storage().setItem(storageKey,JSON.stringify(s))}catch{notice=t('Local storage unavailable. Export your data before closing.','Almacenamiento no disponible. Exporta tus datos.','Stockage indisponible. Exportez vos données.')}};
 const day=()=>s.days[date]??(s.days[date]={priorities:[],checks:{},sleep:'',steps:'',energy:'',lift:'',planned:false});
 const blockTitle=b=>{const m=['breakfast','lunch','dinner'].includes(b.title)?foodNames(b.date||date):null;return esc((words()[b.title]||b.title)+(m?' · '+m[b.title]:''))};
 const dayEvents=()=>s.events.filter(e=>e.date===date||!e.date&&e.weekdays?.includes(new Date(date+'T12:00:00').getDay()));
@@ -48,8 +57,8 @@ let filter='all',draft='',review=null;
 const locale=()=>['en','es','fr'][s.language];
 const fmt=(key,opt)=>new Intl.DateTimeFormat(locale(),opt).format(new Date(key+'T12:00:00'));
 const clock=x=>((+x.slice(0,2)%12)||12)+x.slice(2)+(+x.slice(0,2)<12?' AM':' PM');
-const kinds={fixed:'◆',routine:'◐',meal:'◒',prep:'◒',recovery:'☼',training:'↗',priority:'◎',study:'▤'};
-const category=k=>({fixed:'Calendar',routine:'Routine',meal:'Meal',prep:'Meal prep',recovery:'Recovery',training:'Training',priority:'Focus',study:'Study'}[k]||k);
+const kinds={cardio:'↗',fixed:'◆',routine:'◐',meal:'◒',prep:'◒',recovery:'☼',training:'↗',priority:'◎',study:'▤'};
+const category=k=>({cardio:'Cardio',fixed:'Calendar',routine:'Routine',meal:'Meal',prep:'Meal prep',recovery:'Recovery',training:'Training',priority:'Focus',study:'Study'}[k]||k);
 const go=(key,title)=>'<button type="button" class="secondary small" data-go="'+key+'">'+esc(title)+' ↗</button>';
 const fold=(name,body)=>'<details><summary>'+esc(name)+'</summary>'+body+'</details>';
 function readTime(id){
@@ -171,6 +180,22 @@ function mealFeedback(){
  return '<div class="mealFeedback" role="status">'+esc(mealMessage)+(undoMeal?' <button class="secondary small" id="undoMeal">Undo</button>':'')+'</div>'
 }
 let mealMessage='';
+function fuelSummary(){
+ const type=dayType(s,date),lift=route(s,date).rows.find(b=>b.kind==='training'||b.kind==='cardio');
+ const heading=type==='lower'?'Legs & full body':type==='upper'?'Upper body':'Recovery';
+ const tip=type==='recovery'?'Keep regular meals on recovery days.':"Pair carbs and protein after lifting. Add a snack if there’s a long gap between meals.";
+ return '<strong>'+heading+' · '+(lift?clock(lift.start)+' – '+clock(lift.end):type==='recovery'?'Rest':'No workout scheduled')+'</strong><p>'+tip+'</p>'
+}
+function gymFood(){
+ if(!s.pairMeals)return '';
+ const plan=menu(s,date);
+ return '<details class="panel fuelList" open><summary>Today’s meals</summary>'+fuelSummary()+slots.map(slot=>{
+  const r=plan[slot];if(!r)return '<p>'+words()[slot]+' · Review food preferences</p>';
+  const [kcal,protein,carbs]=macros(r,s.servings?.[date+':'+slot]||1).map(Math.round);
+  return '<button class="secondary" data-read="'+r.id+'" data-slot="'+slot+'"><small>'+words()[slot]+'</small><strong>'+esc(r.name)+'</strong><small>≈ '+kcal+' kcal · '+protein+' g protein · '+carbs+' g carbs</small></button>'
+ }).join('')+'<button class="secondary small" id="gymFood">Swap meals & view groceries ↗</button></details>'
+}
+
 function mealPanel(){
  const tabs='<div class="kbar"><div class="ktabs">'+['Plan','Recipes','Groceries'].map(x=>'<button class="secondary" data-kitchen="'+x+'"'+picked(kitchenTab,x)+'>'+x+'</button>').join('')+'</div><button class="secondary small" id="tasteBtn">Preferences</button></div>';
  const preferences='<div id="tasteOptions" hidden>'+'<div class="taste"><label>What sounds good?<input id="craving" placeholder="Spicy chicken, under 20 min" value="'+esc(s.craving)+'"></label><label>Leave out<input id="avoid" placeholder="Mushrooms, dairy" value="'+esc(s.avoid)+'"></label>'+button('saveTaste','Apply',true)+'</div><div class="flavors">'+['Spicy','Fresh','Creamy','Sweet','High protein','Quick'].map(x=>'<button class="secondary small" data-flavor="'+x+'" aria-pressed="'+(s.craving===x)+'">'+x+'</button>').join('')+'</div><small>Used for your next swap. Check ingredients and labels for allergens.</small>'+fold('Manage recipe choices',dishes.map(r=>'<label class="milestone"><input type="checkbox" data-mealchoice="'+r.id+'" '+(s.mealChoices?.[r.id]===false?'':'checked')+'>'+esc(r.name)+'</label>').join(''))+'</div>';
@@ -178,7 +203,7 @@ function mealPanel(){
  const days='<div class="foodDates"><button class="secondary" id="prev" aria-label="Previous day">‹</button>'+weekStrip()+'<button class="secondary" id="next" aria-label="Next day">›</button></div>';
  let body;
  if(kitchenTab==='Plan'){
-  body=days+'<div class="actions"><button id="newRecipes">Explore 12 new recipes</button><small>Hot honey chicken · Steak burritos · French toast</small></div>'+nutritionPanel(plan)+'<div class="foodGrid">'+slots.map(k=>foodCard(plan[k],k)).join('')+'</div><div class="actions"><button class="secondary" data-kitchen="Recipes">Browse '+pool.length+' recipes ↗</button>'+button('backToday','Today',true)+'</div>'
+  body=days+(s.pairMeals?'<section class="panel">'+fuelSummary()+'</section>':'')+'<div class="actions"><button id="newRecipes">Explore 12 new recipes</button><small>Hot honey chicken · Steak burritos · French toast</small></div>'+nutritionPanel(plan)+'<div class="foodGrid">'+slots.map(k=>foodCard(plan[k],k)).join('')+'</div><div class="actions"><button class="secondary" data-kitchen="Recipes">Browse '+pool.length+' recipes ↗</button>'+button('backToday','Today',true)+'</div>'
  }else if(kitchenTab==='Recipes'){
   body='<input id="searchBook" type="search" aria-label="Search recipes" placeholder="Search by dish, ingredient or flavor" value="'+esc(query)+'"><div class="flavors">'+['All','New recipes','Breakfast','Mains','≤ 15 min','25 g+ protein','Vegetarian','Favorites'].map(x=>'<button class="secondary small" data-bookfilter="'+x+'"'+picked(bookFilter,x)+'>'+x+'</button>').join('')+'</div><div class="foodGrid" id="matches">'+bookResults()+'</div>'
  }else{
@@ -450,7 +475,7 @@ function render(){
  syncLabels();const w=words(),d=day(),c=categories(s.goals.join(' '));let html='';
  if(view==='today'||view==='week'){html=timeline();
  }else if(view==='training'){
- html=training(s,date,esc,fmt,shift);
+ html=training(s,date,esc,fmt,shift,gymFood());
  }else if(view==='goals'){
  html=goalsView()+'<details id="splitPanel"><summary>Weekly training split</summary>'+
  panel(t('Weekly training split','Rutina semanal','Programme hebdomadaire'),[1,2,3,4,5,6,0].map(n=>label(new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'long'}).format(new Date(2024,0,7+n)), 'split'+n,'text',s.split[n]||'')).join('')+button('saveSplit',w.save))+'</details>';
@@ -464,7 +489,7 @@ function render(){
  panel(t('Calendar file','Archivo de calendario','Fichier calendrier'),'<p class="muted">'+esc(t('Import an .ics export from Apple, Google, Outlook or Canvas. Simple timed events only; recurring, all-day and timezone-specific records may be skipped.','Importa un archivo .ics. Los eventos complejos pueden omitirse.','Importez un fichier .ics. Les événements complexes peuvent être ignorés.'))+'</p><input id="icsFile" type="file" accept=".ics,text/calendar">'+button('icsImport',t('Import events','Importar eventos','Importer les événements')))+
  panel(t('Data and privacy','Datos y privacidad','Données et confidentialité'),'<p class="muted">'+esc(t('Your profile, imported event titles and tasks are stored locally in this browser. No server account, remote AI or automatic background notifications.','Tu perfil y los eventos se guardan localmente.','Votre profil et vos événements sont stockés localement.'))+'</p>'+button('exportData',t('Export JSON backup','Exportar copia JSON','Exporter JSON'))+'<input id="backupFile" type="file" accept=".json">'+button('importData',t('Restore backup','Restaurar copia','Restaurer la sauvegarde'),true))+'</div>';
  }
- $('screen').innerHTML=focusStrip()+(notice?'<div class="panel status" role="status" style="margin-bottom:14px">'+esc(notice)+'</div>':'')+(s.unparsed?.length?'<div class="panel danger" style="margin-bottom:14px">'+esc(t('Review unrecognized schedule lines: ','Revisa líneas no reconocidas: ','Vérifiez les lignes non reconnues : ')+s.unparsed.join(' / '))+'</div>':'')+html;
+ $('screen').innerHTML=(demo?'<p class="panel">Demo · Changes stay in this tab. <a href="./?v=bb1">Open my planner ↗</a></p>':'')+focusStrip()+(notice?'<div class="panel status" role="status" style="margin-bottom:14px">'+esc(notice)+'</div>':'')+(s.unparsed?.length?'<div class="panel danger" style="margin-bottom:14px">'+esc(t('Review unrecognized schedule lines: ','Revisa líneas no reconocidas: ','Vérifiez les lignes non reconnues : ')+s.unparsed.join(' / '))+'</div>':'')+html;
  tickFocus();
  document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view?'page':'false'));
  if(view==='settings')loadGoogle().catch(()=>{});
@@ -490,8 +515,8 @@ async function connectGoogle(){const clientId=hostedGoogleClientId||$('clientId'
 async function canvasRefresh(){if(!canvasToken)return;const origin=new URL(s.canvasOrigin).origin;async function all(path){let url=new URL(path,origin),out=[];for(let page=0;url&&page<20;page++){const r=await fetch(url,{headers:{Authorization:'Bearer '+canvasToken},redirect:'error'});if(!r.ok)throw Error('Canvas '+r.status);const j=await r.json();if(!Array.isArray(j))throw Error('Canvas response invalid');out.push(...j);const link=r.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/);url=link?new URL(link[1]):null;if(url&&url.origin!==origin)throw Error('Unsafe pagination origin')}return out}
  const courses=await all('/api/v1/courses?enrollment_state=active&per_page=100');const tasks=[];for(const course of courses.slice(0,30)){const a=await all('/api/v1/courses/'+encodeURIComponent(course.id)+'/assignments?include[]=submission&per_page=100');for(const x of a){if(!x.due_at||!x.published||x.submission?.submitted_at||['submitted','graded'].includes(x.submission?.workflow_state))continue;tasks.push({id:'c-'+course.id+'-'+x.id,title:course.name+': '+x.name,due:dayKey(new Date(x.due_at)),minutes:45,done:false,source:'canvas'})}}change(()=>{s.tasks=[...s.tasks.filter(x=>x.source!=='canvas'),...tasks.map(x=>({...x,done:s.tasks.find(y=>y.id===x.id)?.done||false}))];notice=t('Canvas assignments synced: ','Tareas sincronizadas: ','Devoirs synchronisés : ')+tasks.length})}
 $('screen').addEventListener('change',e=>{const el=e.target;
- if(el.id==='gymPlan'||el.id==='gymGear'){
-  $('weekPreview').innerHTML=preview($('gymPlan').value,$('gymGear').value);
+ if(el.id==='gymPlan'||el.id==='gymGear'||el.id==='gymCardio'){
+  $('weekPreview').innerHTML=preview($('gymPlan').value,$('gymGear').value,$('gymCardio').value);
   $('weekPreview').closest('details').open=true;return;
  }
  if(el.dataset.replace){
@@ -517,10 +542,11 @@ $('screen').addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el)return;const id=el.id;const val=x=>$(x)?.value?.trim()||'';const w=words();
  const data=el.dataset;
  if(id==='gymPrev'||id==='gymNext')return move(id==='gymPrev'?-7:7);
+ if(id==='gymFood'){view='meals';kitchenTab='Plan';render();window.scrollTo?.(0,0);return}
  if(id==='gymApply'){
-  const selected=plans[val('gymPlan')],gear=val('gymGear');
+  const selected=plans[val('gymPlan')],gear=val('gymGear'),pair=!!$('gymMeals').checked,cardio=val('gymCardio')||'off';
   return change(()=>{
-   s.gear=gear;
+   s.gear=gear;s.pairMeals=pair;s.cardio=cardio;
    if(selected){
     s.growth=true;
     s.split=Object.fromEntries(selected.map((x,i)=>[(i+1)%7,x||'Recovery']));

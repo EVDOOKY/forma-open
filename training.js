@@ -1,3 +1,4 @@
+import {cardioAt} from './fuel.js?v=bb1';
 import {cues} from './form.js?v=growth1';
 // Pattern, primary and secondary regions, working range, and exercise variants.
 // Equipment: H bodyweight, D dumbbells, G gym.
@@ -87,7 +88,11 @@ for(const line of catalog.split('\n')){
  groups[group].push(id);
  moves[id]={id,gear,name:name.join(' '),group,cue:a,primary,assist:assist?assist.split(','):[],range};
 }
+const hybrid='Upper / Lower / Pull / Push / Legs · 5 days';
+const phul='Power + hypertrophy · 4 days';
 export const plans={
+ [hybrid]:['Upper strength','Lower strength','','Pull','Push volume','Legs volume',''],
+ [phul]:['Upper strength','Lower strength','','Upper volume','Lower volume','',''],
  'Full body · 2 days':['Full body A','','','Full body B','','',''],
  'Full body · 3 days':['Full body A','','Full body B','','Full body C','',''],
  'Push / Pull / Legs · 3 days':['Push','','Pull','','Legs','',''],
@@ -190,6 +195,14 @@ function target(x,j){
  return '1–2 left'
 }
 
+const specialty={
+ 'Upper strength':'barbell:4 row:3 press:3 pulldown:3 curl:2 vpress:2',
+ 'Lower strength':'hack:4 hinge:3 legpress:2 seatedcurl:3 machinecalf:3',
+ 'Upper volume':'bench:3 incline:3 cable:3 neutral:3 lateral:3 hammer:2 vpress:2',
+ 'Lower volume':'legpress:3 hipbar:3 walk:2 pronecurl:3 machinecalf:3',
+ 'Push volume':'barbell:3 incline:3 press:2 lateral:4 vpress:3',
+ 'Legs volume':'legpress:3 bulgarian:2 hipbar:3 pronecurl:3 machinecalf:3'
+};
 const growth={
  push:'barbell:4 incline:2 press:3 lateral:3 vpress:3',
  pull:'pulldown:4 row:3 fly:3 curl:3 hammer:2',
@@ -206,21 +219,23 @@ const compound=['Horizontal press','Horizontal pull','Vertical pull','Overhead p
 export function recommendation(s){
  const text=[s.brief,...(s.goals||[])].join(' ');
  const n=Number(text.match(/(?:train|lift|work out|gym)\s*(?:for\s*)?([2-6])\s*(?:days|times)/i)?.[1])||Object.values(s.split).filter(x=>key(x)).length||3;
- return Object.keys(plans)[n>=5?4:n===4?3:n===3?1:0]
+ return n>=5?hybrid:n===4?phul:n===3?'Full body · 3 days':'Full body · 2 days'
 }
-export function preview(name,gear){
+export function preview(name,gear,cardio){
  const schedule=plans[name];
  if(!schedule)return 'Your current weekdays stay in place.';
  const state={split:Object.fromEntries(schedule.map((x,i)=>[(i+1)%7,x])),gear,growth:true,days:{}};
- return schedule.map((label,i)=>{
+ const source=name===hybrid?'<a href="https://jeffnippard.com/products/the-bodybuilding-transformation-system" target="_blank" rel="noopener">Jeff Nippard · hybrid structure ↗</a>':name===phul?'<a href="https://www.muscleandstrength.com/sites/default/files/workouts/powerhypertrophy_0.pdf" target="_blank" rel="noopener">Brandon Campbell · PHUL structure ↗</a>':'';
+ return (source?'<p>FORMA exercise selection and sets. Split inspired by '+source+'</p>':'')+schedule.map((label,i)=>{
  const l=session(state,'2027-01-'+String(i+4).padStart(2,'0')).list;
- return '<div class="previewDay"><b>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]+'</b><div>'+(label||'Recovery')+(l.length?' · '+l.reduce((n,m)=>n+m.logs.length,0)+' sets<small>'+l.map(m=>m.name+' × '+m.logs.length).join(' · ')+'</small>':'')+'</div></div>'
+ return '<div class="previewDay"><b>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]+'</b><div>'+(label||cardioAt(state.split,(i+1)%7,cardio)&&cardioAt(state.split,(i+1)%7,cardio)+' · 20 min'||'Recovery')+(l.length?' · '+l.reduce((n,m)=>n+m.logs.length,0)+' sets<small>'+l.map(m=>m.name+' '+m.logs.length+' × '+m.range).join(' · ')+'</small>':'')+'</div></div>'
  }).join('')
 }
 function selector(s,gear){
- const best=recommendation(s),options=Object.keys(plans).map(n=>opt(n,n,n===best)).join('');
+ const best=recommendation(s),current=Object.keys(plans).find(n=>plans[n].every((x,i)=>(x||'Recovery')===(s.split[(i+1)%7]||'Recovery')));
+ const selected=s.growth?current||'keep':best,options=Object.keys(plans).map(n=>opt(n,n,n===selected)).join('');
  return '<section class="panel program"><small class="eyebrow">Bodybuilding · Recommended split</small><h2>'+best+'</h2><p>'+(
- best===Object.keys(plans)[4]?'Two upper and two lower exposures with Thursday and Sunday off. In the gym, bench comes first Monday and Friday.':best===Object.keys(plans)[3]?'Train each region twice while keeping three days open for recovery.':'Full body keeps each major movement in the rotation across a short week.')+'</p><label>Compare schedules<select id="gymPlan">'+options+opt('keep','Keep current schedule',false)+'</select></label><label>Equipment<select id="gymGear">'+Object.entries(gearName).map(([id,n])=>opt(id,n,id===gear)).join('')+'</select></label><details><summary>Preview all seven days</summary><div id="weekPreview">'+preview(best,gear)+'</div></details><p>Apply to unlogged days. Gym includes free weights and machines.</p><div class="actions"><button id="gymApply">Apply bodybuilding plan</button><button class="secondary" id="editSplit">Edit weekdays</button></div></section>'
+ best===hybrid?'Heavy upper and lower days first, then pull, push and legs. Gym bench work falls on Monday and Friday.':best===phul?'Heavy upper and lower work on Monday and Tuesday. Higher reps on Thursday and Friday.':'Full body keeps each major movement in the rotation across a short week.')+'</p><label>Compare schedules<select id="gymPlan">'+options+opt('keep','Keep current schedule',selected==='keep')+'</select></label><label>Equipment<select id="gymGear">'+Object.entries(gearName).map(([id,n])=>opt(id,n,id===gear)).join('')+'</select></label><label>Optional cardio<select id="gymCardio">'+opt('off','Weights only',!s.cardio||s.cardio==='off')+opt('walk','Brisk walk · 20 min',s.cardio==='walk')+opt('bike','Easy cycling · 20 min',s.cardio==='bike')+'</select></label><label class="milestone"><input type="checkbox" id="gymMeals" '+(s.pairMeals!==false?'checked':'')+'> Pair meals with training days</label><details><summary>Preview all seven days</summary><div id="weekPreview">'+preview(selected,gear,s.cardio)+'</div></details><p>Apply to unlogged days. Gym includes free weights and machines.</p><div class="actions"><button id="gymApply">Apply bodybuilding plan</button><button class="secondary" id="editSplit">Edit weekdays</button></div></section>'
 }
 function progression(x,prior){
  if(!prior||x.timed)return '';
@@ -234,7 +249,7 @@ export function session(s,date){
  const label=day.gymTitle||s.split[weekday]||'Recovery',gear=day.gymGear||equip(s);
  const db={...routines,pull:'row fly curl deadbug',upper:'bench row press lateral curl kick',upperB:'bent floorpress seatedraise proneT hammer lying',lowerB:'squat bridge stagger dsplit calf deadbug',fullB:'hinge press row lunge pushup',fullC:'squat bent bench stagger lateral deadbug'};
  const program=day.gymGrowth??(day.gymOrder?false:s.growth);
- const scheme=gear==='G'&&growth[key(label)];
+ const scheme=gear==='G'&&(Object.hasOwn(specialty,label)?specialty[label]:growth[key(label)]);
  const targets=scheme?Object.fromEntries(scheme.split(' ').map(t=>t.split(':'))):{};
  const bases=day.gymOrder||(scheme?Object.keys(targets):null)||((gear==='H'?home:gear==='D'?db:routines)[key(label)]||'').split(' ').filter(Boolean);
  const list=bases.map(base=>{
@@ -243,7 +258,7 @@ export function session(s,date){
   if(!original)return null;
   const x=pool.find(x=>x.id===day.replacements?.[base])||original;
   const timed=['plank','towel'].includes(x.id);
-  const big=compound.includes(x.group),heavy=x.id==='barbell'&&['upper','push','full'].includes(key(label));
+  const big=compound.includes(x.group),heavy=(/strength/i.test(label)&&['barbell','hack','row','hinge'].includes(x.id))||(!/volume/i.test(label)&&x.id==='barbell'&&['upper','push','full'].includes(key(label)));
   const range=timed?'15–30 sec':program&&heavy?'5–8':program&&x.id==='barbell'?'8–10':x.range;
   const count=program?Number(targets[base]||3):2;
   return {...x,base,pool,timed,range,rest:big?'2–3 min':'90–120 sec',logs:day.lifts?.[x.id]||Array.from({length:count},()=>({}))}
@@ -275,14 +290,14 @@ export function anatomy(x){
 }
 const gearName={G:'Gym',H:'Bodyweight',D:'Dumbbells'};
 const opt=(v,t,on)=>'<option value="'+v+'" '+(on?'selected':'')+'>'+t+'</option>';
-export function training(s,date,esc,fmt,shift){
+export function training(s,date,esc,fmt,shift,fuelPanel=''){
  const {label,gear,list}=session(s,date),days=[1,2,3,4,5,6,0],start=shift(date,-((new Date(date+'T12:00:00').getDay()+6)%7));
  const logs=list.flatMap(x=>x.logs),done=logs.filter(l=>l.done).length;
  const calendar=days.map((wd,i)=>{
-  const k=shift(start,i),t=s.days[k]?.gymTitle||s.split[wd]||'Rest';
+  const k=shift(start,i),t=s.days[k]?.gymTitle||cardioAt(s.split,wd,s.cardio)||s.split[wd]||'Rest';
   return '<button class="secondary" data-pick="'+k+'" aria-pressed="'+(date===k)+'">'+fmt(k,{weekday:'short'})+' '+Number(k.slice(-2))+'<small>'+esc(t)+'</small></button>'
  }).join('');
- const settings=selector(s,equip(s));
+ const settings=selector(s,equip(s)),easy=cardioAt(s.split,new Date(date+'T12:00:00').getDay(),s.cardio);
  const cards=list.map((x,i)=>{
  const historyDates=Object.keys(s.days).filter(k=>k<date&&s.days[k].lifts?.[x.id]?.some(l=>l.done)).sort();
  const previous=historyDates.filter(k=>s.days[k].gymTitle===label).pop()||historyDates.at(-1);
@@ -291,7 +306,7 @@ export function training(s,date,esc,fmt,shift){
  const sets=x.logs.map((l,j)=>'<div class="setLine"><span>'+(j+1)+'</span><input aria-label="'+x.name+' set '+(j+1)+' load with unit" placeholder="'+(x.gear==='H'?'Bodyweight':'lb or kg')+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="load" maxlength="18" value="'+esc(l.load)+'"><input aria-label="'+x.name+' set '+(j+1)+(x.timed?' seconds':' reps')+'" inputmode="numeric" placeholder="'+(x.timed?'Sec':'Reps')+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="reps" maxlength="4" value="'+esc(l.reps)+'"><small class="effort">'+target(x,j)+'</small><input type="checkbox" aria-label="Complete '+x.name+' set '+(j+1)+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="done" '+(l.done?'checked':'')+'></div>').join('');
  return '<article class="panel lift"><button class="secondary liftName" data-anatomy="'+x.id+'"><strong>'+x.name+'</strong><small>'+x.primary+' · '+(clips[x.id]?'▶ Watch form':'Technique')+' & anatomy ↗</small></button><p>'+x.logs.length+' sets × '+x.range+' · Rest '+x.rest+'</p>'+progression(x,previous&&s.days[previous].gymTitle===label&&s.days[previous].lifts[x.id])+(history?'<small>Last log · '+esc(history)+'</small>':'')+'<label>Replace · '+x.group+'<select data-replace="'+x.base+'">'+swap.map(y=>opt(y.id,y.name+(clips[y.id]?' · Video':''),y.id===x.id)).join('')+'</select></label>'+sets+'<div class="actions">'+(x.logs.length<6?'<button class="secondary small" data-more="'+x.id+'">+ Set</button>':'')+(x.logs.length>1?'<button class="secondary small" data-less="'+x.id+'">− Set</button>':'')+'</div></article>'
  }).join('');
- return '<div class="gym"><div class="actions"><button class="secondary" id="gymPrev" aria-label="Previous week">‹</button><button class="secondary" id="backToday">Today</button><button class="secondary" id="gymNext" aria-label="Next week">›</button></div><div class="liftDays">'+calendar+'</div>'+(s.growth?'<details><summary>Compare splits & equipment</summary>'+settings+'</details>':settings)+'<section class="panel"><div class="actions"><h2>'+esc(label)+'</h2><span>'+fmt(date,{month:'short',day:'numeric'})+' · '+gearName[gear]+'</span></div>'+(list.length?'<p id="setCount">'+done+' / '+logs.length+' sets complete</p><progress id="setProgress" max="'+logs.length+'" value="'+done+'"></progress><p>Ramp up with lighter sets before your first heavy lift. Log working sets only. “1–2 left” means you could do one or two more strict reps. On the final set of marked isolation lifts, stop with 0–1 left. No forced reps. Once every set hits the top of its range with control, increase the load by the smallest available step. Use safeties and a spotter for bench. Stop for pain or loss of control.</p>':(/off|rest|recover|descanso|repos/i.test(label)?'<p>Rest or take an easy walk. Select a training day above, or choose a weekly plan.</p>':'<p>Follow your scheduled activity. No lifting session is assigned.</p>'))+'</section><div class="liftGrid">'+cards+'</div><details><summary>Training research</summary><p>With comparable weekly volume, split and full-body routines produced similar average results. Swaps keep the pattern, but loads are specific to the exercise.</p><a href="https://pubmed.ncbi.nlm.nih.gov/38595233/">Split research</a> · <a href="https://acsm.org/resistance-training-guidelines-update-2026/">ACSM guidance for adults</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/38970765/">Effort and growth</a></details></div>'
+ return '<div class="gym"><div class="actions"><button class="secondary" id="gymPrev" aria-label="Previous week">‹</button><button class="secondary" id="backToday">Today</button><button class="secondary" id="gymNext" aria-label="Next week">›</button></div><div class="liftDays">'+calendar+'</div>'+(s.growth?'<details><summary>Compare splits & equipment</summary>'+settings+'</details>':settings)+fuelPanel+'<section class="panel"><div class="actions"><h2>'+esc(label)+'</h2><span>'+fmt(date,{month:'short',day:'numeric'})+' · '+gearName[gear]+'</span></div>'+(list.length?'<p id="setCount">'+done+' / '+logs.length+' sets complete</p><progress id="setProgress" max="'+logs.length+'" value="'+done+'"></progress><p>Ramp up with lighter sets before your first heavy lift. Log working sets only. “1–2 left” means you could do one or two more strict reps. On the final set of marked isolation lifts, stop with 0–1 left. No forced reps. Once every set hits the top of its range with control, increase the load by the smallest available step. Use safeties and a spotter for bench. Stop for pain or loss of control.</p>':(/off|rest|recover|descanso|repos/i.test(label)?(easy?'<p>'+easy+' · 20 minutes at a conversational pace. Keep the effort easy.</p>':'<p>Recovery day. Select a lifting day above to review your workout.</p>'):'<p>Follow your scheduled activity. No lifting session is assigned.</p>'))+'</section><div class="liftGrid">'+cards+'</div><details><summary>Training research</summary><p>With comparable weekly volume, split and full-body routines produced similar average results. Swaps keep the pattern, but loads are specific to the exercise.</p><a href="https://pubmed.ncbi.nlm.nih.gov/38595233/">Split research</a> · <a href="https://acsm.org/resistance-training-guidelines-update-2026/">ACSM guidance for adults</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/38970765/">Effort and growth</a></details></div>'
 }
 export function detail(id){
  const x=moves[id];
