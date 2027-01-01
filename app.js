@@ -1,5 +1,5 @@
 import {macros,measureData,totals,reference,logMeal} from './nutrition.js';
-import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=fuel1';
+import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=kitchen4';
 import {shift,stepsFor,route,opening} from './guide.js?v=weekly2';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
 import {recipeLibrary,buildProfile,workoutFor,wholeDay,milestones,selectRecipes,menuForDay,availableExercises,sources} from './coach.js?v=44e9b77';
@@ -82,7 +82,7 @@ function ingredient(name){
 }
 function photo(name,cls){
  const dish=dishes.find(r=>r.name===name);
- return dish?'<img class="'+cls+'" src="./images/'+dish.id+'.webp" alt="" loading="lazy" decoding="async" width="762" height="506">':''
+ return dish?'<img class="'+cls+'" src="./images/'+dish.image+'.webp" alt="" loading="lazy" decoding="async" width="762" height="506">':''
 }
 let undoMeal=null,feedback='';
 function foodNames(key){
@@ -133,13 +133,13 @@ function foodCard(r,slot){
 function bookResults(){
  const terms=query.trim().toLowerCase().split(/\s+/);
  const pool=allowed(s).filter(r=>terms.every(q=>[r.name,r.flavor,...r.ingredients].join(' ').toLowerCase().includes(q))&&({
- All:true,Breakfast:r.type==='Breakfast',Mains:r.type!=='Breakfast','≤ 15 min':!r.rest&&r.time<=15,'25 g+ protein':macros(r)[1]>=25,Favorites:s.likes?.includes(r.id),Vegetarian:r.tags.includes('vegetarian')
+ All:true,'New recipes':r.featured,Breakfast:r.type==='Breakfast',Mains:r.type!=='Breakfast','≤ 15 min':!r.rest&&r.time<=15,'25 g+ protein':macros(r)[1]>=25,Favorites:s.likes?.includes(r.id),Vegetarian:r.tags.includes('vegetarian')
  })[bookFilter]);
  return pool.length?pool.map(r=>foodCard(r)).join(''):'<p>No matches. Try another search or filter.</p>'
 }
 function recipeBody(r){
  const pair=r.type==='Breakfast'?['breakfast']:['lunch','dinner'];
- return '<button class="secondary closeBook" aria-label="Close recipe" id="closeBook">×</button>'+photo(r.name,'dishCover')+'<div class="reading"><small>'+duration(r)+' · '+r.type+'</small><h2>'+esc(r.name)+'</h2><div id="recipeNutrition">'+nutrientDetail(r,portions)+'</div><div class="actions"><h3>Ingredients</h3><label><select aria-label="Servings" id="portions">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(n===portions?'selected':'')+'>'+n+(n===1?' serving':' servings')+'</option>').join('')+'</select></label></div><ul id="measures">'+measures(r)+'</ul><h3>Method</h3><ol>'+r.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><small>Use a larger pan or cook in batches for extra servings. Check labels for allergens.</small>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener">Related recipe ↗</a>':'')+'<div class="actions"><input type="date" aria-label="Meal date" id="serveDate" value="'+date+'">'+pair.map(k=>'<button data-serve="'+k+'">Set '+words()[k].toLowerCase()+'</button>').join('')+'<button class="secondary" id="logRecipeExtra">Log as extra</button></div></div>'
+ return '<button class="secondary closeBook" aria-label="Close recipe" id="closeBook">×</button>'+photo(r.name,'dishCover')+'<div class="reading"><small>'+(r.featured?'Serving suggestion pictured · ':'')+duration(r)+' · '+r.type+'</small><h2>'+esc(r.name)+'</h2><div id="recipeNutrition">'+nutrientDetail(r,portions)+'</div><div class="actions"><h3>Ingredients</h3><label><select aria-label="Servings" id="portions">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(n===portions?'selected':'')+'>'+n+(n===1?' serving':' servings')+'</option>').join('')+'</select></label></div><ul id="measures">'+measures(r)+'</ul><h3>Method</h3><ol>'+r.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><small>Use a larger pan or cook in batches for extra servings. Check labels for allergens.</small>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener">Related recipe ↗</a>':'')+'<div class="actions"><input type="date" aria-label="Meal date" id="serveDate" value="'+date+'">'+pair.map(k=>'<button data-serve="'+k+'">Set '+words()[k].toLowerCase()+'</button>').join('')+'<button class="secondary" id="logRecipeExtra">Log as extra</button></div></div>'
 }
 const measures=r=>r.measures.map(m=>'<li><span>'+esc(m.name)+'</span><strong>'+esc(quantity(m,portions))+'</strong></li>').join('');
 $('cook').onchange=e=>{if(e.target.id==='portions'){portions=+e.target.value;$('measures').innerHTML=measures(reading);$('recipeNutrition').innerHTML=nutrientDetail(reading,portions)}};
@@ -171,9 +171,9 @@ function mealPanel(){
  const days='<div class="foodDates"><button class="secondary" id="prev" aria-label="Previous day">‹</button>'+weekStrip()+'<button class="secondary" id="next" aria-label="Next day">›</button></div>';
  let body;
  if(kitchenTab==='Plan'){
-  body=days+nutritionPanel(plan)+'<div class="foodGrid">'+slots.map(k=>foodCard(plan[k],k)).join('')+'</div><div class="actions"><button class="secondary" data-kitchen="Recipes">Browse '+pool.length+' recipes ↗</button>'+button('backToday','Today',true)+'</div>'
+  body=days+'<div class="actions"><button id="newRecipes">Explore 12 new recipes</button><small>Hot honey chicken · Steak burritos · French toast</small></div>'+nutritionPanel(plan)+'<div class="foodGrid">'+slots.map(k=>foodCard(plan[k],k)).join('')+'</div><div class="actions"><button class="secondary" data-kitchen="Recipes">Browse '+pool.length+' recipes ↗</button>'+button('backToday','Today',true)+'</div>'
  }else if(kitchenTab==='Recipes'){
-  body='<input id="searchBook" type="search" aria-label="Search recipes" placeholder="Search by dish, ingredient or flavor" value="'+esc(query)+'"><div class="flavors">'+['All','Breakfast','Mains','≤ 15 min','25 g+ protein','Vegetarian','Favorites'].map(x=>'<button class="secondary small" data-bookfilter="'+x+'"'+picked(bookFilter,x)+'>'+x+'</button>').join('')+'</div><div class="foodGrid" id="matches">'+bookResults()+'</div>'
+  body='<input id="searchBook" type="search" aria-label="Search recipes" placeholder="Search by dish, ingredient or flavor" value="'+esc(query)+'"><div class="flavors">'+['All','New recipes','Breakfast','Mains','≤ 15 min','25 g+ protein','Vegetarian','Favorites'].map(x=>'<button class="secondary small" data-bookfilter="'+x+'"'+picked(bookFilter,x)+'>'+x+'</button>').join('')+'</div><div class="foodGrid" id="matches">'+bookResults()+'</div>'
  }else{
   const totals=new Map();
   for(let i=0;i<7;i++){
@@ -472,7 +472,8 @@ $('screen').addEventListener('click',async e=>{
  }
  if(data.read){reading=dishes.find(x=>x.id===data.read);portions=s.servings?.[date+':'+data.slot]||1;$('cook').innerHTML=recipeBody(reading);$('cook').showModal();$('cook').scrollTop=0;return}
  if(data.kitchen){kitchenTab=data.kitchen;render();window.scrollTo?.(0,0);return}
- if(data.bookfilter){bookFilter=data.bookfilter;render();return}
+ if(id==='newRecipes'){query='';bookFilter='New recipes';kitchenTab='Recipes';render();return}
+ if(data.bookfilter){if(data.bookfilter==='All')query='';bookFilter=data.bookfilter;render();return}
  if(id==='tasteBtn'){if(!$('tasteOptions').hidden)render();else $('tasteOptions').hidden=false;return}
  if(data.like)return change(()=>{const likes=new Set(s.likes||[]);if(likes.has(data.like))likes.delete(data.like);else likes.add(data.like);s.likes=[...likes]});
  if(id==='saveTaste'||data.flavor)return change(()=>{
@@ -502,7 +503,7 @@ $('screen').addEventListener('click',async e=>{
  if(el.dataset.tick)return change(()=>{
   const b=route(s,date).rows.find(x=>x.key===el.dataset.tick),d=day(),on=!doneFor(b,d);
   delete d.checks[b.start+'|'+b.title];d.checks[b.key]=on;pulse(on?[12,45,18]:8);
-  if(b.kind==='meal'&&!b.custom&&slots.includes(b.title))logMeal(d,b.title,on?menu(s,date)[b.title]:null,1);
+  if(b.kind==='meal'&&!b.custom&&slots.includes(b.title))logMeal(d,b.title,on?menu(s,date)[b.title]:null,s.servings?.[date+':'+b.title]||1);
   if(b.kind!=='fixed'&&!b.goal){
    if(on&&!d.edits?.[b.key])(d.edits??={})[b.key]={...b,completionPin:true};
    else if(!on&&d.edits?.[b.key]?.completionPin)delete d.edits[b.key];
