@@ -302,3 +302,11 @@ main,.dashboard>*,.goalsgrid>*,.stack,.agenda,.slotInfo{min-width:0}
 .previewDay{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
 .previewDay small{display:block;margin-top:5px;line-height:1.6;color:var(--steel)}
 .liftTarget{border-left:2px solid var(--accent);padding-left:10px;font-size:14px}
+.film video{display:block;max-height:51dvh;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:16px;background:#080d11;margin:12px 0}
+#liftDialog .film button[aria-pressed=true]{background:#84efcd;color:#121a21}
+.film small{display:block;margin-top:8px}
+.film a{color:#bdecdc}
+.setLine{grid-template-columns:18px minmax(0,1.25fr) minmax(0,1fr) 62px 28px;gap:6px}
+.setLine .effort{font-weight:600;line-height:1.2;font-size:12px;text-align:center}
+.setLine input:not([type=checkbox]){padding:9px 5px}
+@media(max-width:400px){.setLine{grid-template-columns:14px minmax(0,1.2fr) minmax(0,1fr) 43px 26px;gap:4px}}
