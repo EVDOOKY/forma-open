@@ -1,6 +1,6 @@
 import {macros,measureData,totals,reference,logMeal} from './nutrition.js';
 import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=fuel1';
-import {shift,stepsFor,route,opening} from './guide.js?v=44e9b77';
+import {shift,stepsFor,route,opening} from './guide.js?v=weekly1';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
 import {recipeLibrary,buildProfile,workoutFor,wholeDay,milestones,selectRecipes,menuForDay,availableExercises,sources} from './coach.js?v=44e9b77';
 import {paintMovements} from './movement.js';
@@ -211,12 +211,68 @@ function timeline(){
  const goal=s.goals.findIndex((_,i)=>nextStep(i).j>=0),due=s.tasks.filter(x=>!x.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))[0];
  const insight=unplaced.length?'A tight day. Move one flexible block to make space for '+blockTitle(unplaced[0])+'.':due?'Next assignment · '+esc(due.title)+' '+esc(due.due):goal>=0?esc(nextStep(goal).action):'Choose one thing you’d like to make time for.';
  const focus=panel(t('Your next step','Siguiente paso','Prochaine étape'),'<p>'+insight+'</p>'+go(due?'tasks':'goals',due?'Assignments':'Goals')+fold('Today’s priorities','<textarea id="dailyPriorities" rows="3" placeholder="One per line, up to four">'+esc(d.priorities.join('\n'))+'</textarea>'+button('generate','Update day'))+log);
- return hero+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+composer():composer()+focus)+'</div></div>'
+ const wins=rows.filter(b=>['priority','study','training'].includes(b.kind)||b.goal).slice(0,3);
+ return hero+undoControl()+(today?'<div class="actions">'+button('rescueDay','Replan my day',true)+(wins.length?fold('Today’s wins · '+wins.filter(b=>doneFor(b,d)).length+'/'+wins.length,wins.map(b=>'<p>'+(doneFor(b,d)?'✓ ':'')+esc(displayName(b))+'</p>').join('')):'')+'</div>':'')+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+composer():composer()+focus)+'</div></div>'
 }
+import {findSlot} from './slots.js';
+
+function weekCoverage(state,from,now){
+ const days=Array.from({length:7},(_,i)=>shift(from,i));
+ const busy=[],covered=new Map(),pending=[];
+ for(const key of days){
+  for(const b of route(state,key).rows){
+   busy.push({date:key,start:b.start,end:b.end});
+   if(b.goal&&(key!==from||b.end>now||doneFor(b,state.days[key]||{}))){
+    const list=covered.get(b.goal)||[];
+    list.push(key+' · '+b.start+'–'+b.end);
+    covered.set(b.goal,list);
+   }
+  }
+ }
+ for(const [i,goal] of state.goals.entries()){
+  const step=stepsFor(goal).findIndex((_,j)=>!state.milestones?.[i+'-'+j]);
+  if(step<0||covered.has(goal))continue;
+  const slot=findSlot({from,through:days[6],dayStart:state.start,dayEnd:state.end,earliestTime:now,busy,durationMinutes:20,bufferMinutes:5});
+  if(slot)busy.push({date:slot.date,start:state.start,end:state.end});
+  pending.push({goal,step,title:stepsFor(goal)[step],slot});
+ }
+ return {covered,pending};
+}
+
+function weeklyPanel(){
+ const {covered,pending}=weekCoverage(s,dayKey(),new Date().toTimeString().slice(0,5));
+ const booked=pending.filter(x=>x.slot);
+ return panel('Next 7 days', '<p>One session per active goal · '+covered.size+' covered</p>'+
+ [...covered].map(([g,times])=>fold(g+' · '+times.length+' scheduled',times.map(x=>'<p>'+x+'</p>').join(''))).join('')+
+ pending.map(({goal,title,slot})=>'<p><strong>'+esc(goal)+'</strong><br>'+esc(title)+'<br>'+(slot?slot.date+' · '+slot.start+'–'+slot.end:'Deferred · no remaining day with a free 20-minute window')+'</p>').join('')+
+ (booked.length?button('coverWeek','Book '+booked.length+' open session'+(booked.length===1?'':'s')):''));
+}
+
+function rescue(state,key,now){
+ const d=state.days[key]||{},rows=route(state,key).rows;
+ const missed=rows.filter(b=>['study','priority','training','prep'].includes(b.kind)&&b.end<=now&&!doneFor(b,d)&&!d.edits?.[b.key]);
+ const busy=rows.filter(b=>!missed.includes(b)).map(({start,end})=>({date:key,start,end}));
+ return missed.map(b=>{
+  const slot=findSlot({from:key,through:key,dayStart:state.start,dayEnd:state.end,earliestTime:now,busy,durationMinutes:b.minutes,bufferMinutes:5});
+  if(slot)busy.push(slot);
+  return {b,slot};
+ });
+}
+let undoPlan;
+function applyPlan(fn){
+ const before=JSON.stringify(s);
+ fn();
+ undoPlan={before,after:JSON.stringify(s)};
+ persist();render();
+}
+function undoControl(){
+ return undoPlan?.after===JSON.stringify(s)?button('undoPlan','Undo schedule changes',true):'';
+}
+
 function goalsView(){
  const cards=s.goals.map((g,i)=>{const {steps,j,action}=nextStep(i),n=steps.filter((_,k)=>s.milestones?.[i+'-'+k]).length;
  return '<article class="panel"><div class="actions"><h2>'+esc(g)+'</h2><span>'+n+'/3</span></div>'+progress(n,3)+'<p>'+esc(action)+'</p>'+(j>=0?'<div class="actions"><button data-book="'+i+'">Find time</button><button class="secondary" data-achieve="'+i+'-'+j+'">Done ✓</button></div>':'')+fold('All steps',steps.map((x,k)=>'<label class="milestone"><input type="checkbox" data-milestone="'+i+'-'+k+'" '+(s.milestones?.[i+'-'+k]?'checked':'')+'>'+esc(x)+'</label>').join('')+'<button class="secondary small" data-remove-goal="'+i+'">Remove goal</button>')+'</article>'});
- return '<div class="goalsgrid">'+composer()+cards.join('')+'</div>'
+ return '<div class="goalsgrid">'+undoControl()+weeklyPanel()+composer()+cards.join('')+'</div>'
 }
 let editing;
 function displayName(b){return b.kind==='fixed'||b.id||b.custom?b.title:b.title==='goalwork'&&s.goals.length?nextStep(0).action:words()[b.title]||b.title}
@@ -361,6 +417,29 @@ $('screen').addEventListener('click',async e=>{
   }
   if(b.goal){const i=s.goals.indexOf(b.goal);if(i>=0)(s.milestones??={})[i+'-'+b.step]=on}
  });
+ if(id==='undoPlan'&&undoPlan?.after===JSON.stringify(s))return change(()=>{s=JSON.parse(undoPlan.before);undoPlan=null});
+ if(id==='coverWeek'){
+  const {pending}=weekCoverage(s,dayKey(),new Date().toTimeString().slice(0,5));
+  const additions=pending.filter(x=>x.slot);
+  if(!additions.length)return render();
+  if(confirm(additions.map(x=>x.goal+' · '+x.slot.date+' '+x.slot.start).join('\n')+'\nBook these sessions?'))
+   applyPlan(()=>{for(const {slot,...item} of additions)s.events.push({...slot,...item,id:uid(),source:'goal'})});
+  return;
+ }
+ if(id==='rescueDay'&&date===dayKey()){
+  const changes=rescue(s,date,new Date().toTimeString().slice(0,5));
+  if(!changes.length)return alert('No missed flexible blocks. Your schedule is up to date.');
+  const summary=changes.map(({b,slot})=>displayName(b)+' · '+b.start+' → '+(slot?slot.start:'No room today, left in place')).join('\n');
+  if(!changes.some(x=>x.slot))return alert(summary);
+  if(confirm(summary+'\nMove these blocks?'))applyPlan(()=>{
+   const d=day(),edits=d.edits??={};
+   for(const b of route(s,date).rows){
+    if(b.kind!=='fixed'&&(doneFor(b,d)||['meal','routine','recovery'].includes(b.kind)))edits[b.key]={...b};
+   }
+   for(const {b,slot} of changes)if(slot)edits[b.key]={...b,...slot};
+  });
+  return;
+ }
  if(id==='resetDay')return change(()=>{const d=day();d.edits=Object.fromEntries(Object.entries(d.edits||{}).filter(([k,x])=>x.goal&&d.checks[k]))});
  if(id==='newTime'||id==='newBlock'||el.dataset.edit){
   editing=route(s,date).rows.find(b=>b.key===el.dataset.edit);
