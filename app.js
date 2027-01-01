@@ -1,4 +1,5 @@
-import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=book1';
+import {macros,measureData,totals,reference,logMeal} from './nutrition.js';
+import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=fuel1';
 import {shift,stepsFor,route,opening} from './guide.js?v=44e9b77';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
 import {recipeLibrary,buildProfile,workoutFor,wholeDay,milestones,selectRecipes,menuForDay,availableExercises,sources} from './coach.js?v=44e9b77';
@@ -94,30 +95,65 @@ function swapButton(key,k){
 let kitchenTab='Plan',bookFilter='All',query='',reading=null,portions=1;
 const duration=r=>r.time+' min'+(r.rest?' + '+r.rest:'');
 const picked=(a,b)=>' aria-pressed="'+(a===b)+'"';
+function macroLine(values){
+ const [cal,p,c,f]=values.map(Math.round);
+ return '<span class="macroLine"><b>'+p+' g protein</b> · '+c+' g carbs · '+f+' g fat · '+cal+' kcal</span>'
+}
+function nutrientDetail(r,n){
+ return macroLine(macros(r,n))+'<details><summary>Ingredient estimates · '+n+' serving'+(n>1?'s':'')+'</summary>'+r.measures.map(m=>{
+  const {grams,url,values}=measureData(m);
+  return '<p><a href="'+url+'" target="_blank" rel="noopener">'+esc(m.name)+' ↗</a> · '+Math.round(grams*n)+(m.name==='oat milk'?' ml':' g')+' · '+Math.round(values[0]*n)+' kcal</p>'
+ }).join('')+'</details>'
+}
+function profileFields(){
+ const p=s.nutrition||{age:s.blueprint?.age};
+ const select=(title,id,values)=>'<label>'+title+'<select id="'+id+'">'+values.map(([v,name])=>'<option value="'+v+'" '+(String(p[id])===v?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';
+ return '<details id="nutritionProfile"><summary>Personalize training meals</summary><p class="muted">Optional estimates for healthy adult lifters 19+. For younger athletes, use a sports dietitian for personal targets. Skip these formulas during pregnancy or breastfeeding.</p><div class="profileFields">'+
+ label('Age in years','age','number',p.age??'')+select('Units','units',[['us','lb / inches'],['metric','kg / cm']])+label('Weight','weight','number',p.weight??'','step="any"')+label('Height · total inches or cm','height','number',p.height??'','step="any"')+
+ select('Energy equation','sex',[['','Choose'],['male','Male'],['female','Female']])+select('Usual daily activity','activity',[['','Choose'],['0','Inactive'],['1','Low active'],['2','Active'],['3','Very active']])+
+ '</div><div id="profileError" role="alert"></div><div class="actions">'+button('saveNutrition','Save profile')+button('clearNutrition','Clear profile',true)+'</div><small>Stored in this browser and included in backups.</small></details>'
+}
+function nutritionPanel(plan){
+ const d=day(),{planned,eaten}=totals(d,plan,s.servings,date),ref=reference(s.nutrition);
+ const stats=['Energy','Protein','Carbs','Fat'].map((name,i)=>'<div><small>'+name+'</small><strong>'+Math.round(eaten[i])+' '+(i?'g':'kcal')+'</strong><small>'+Math.round(planned[i])+' planned</small></div>').join('');
+ const log=Object.entries(d.foodLog||{}).map(([k,x])=>'<div class="line"><div class="grow">'+esc(x.name)+' × '+esc(x.count)+macroLine(x.values)+'</div><button class="secondary small" data-unlog="'+esc(k)+'">Remove</button></div>').join('');
+ return '<section class="nutrition"><div class="actions"><h2>Food log</h2><button class="secondary small" id="trainingMeals" aria-pressed="'+!!s.trainingMeals+'">'+(s.trainingMeals?'✓ ':'')+'Protein focus</button></div><div class="macroStats">'+stats+'</div>'+
+ (ref?'<p class="muted">Adult lifting reference · About '+Math.round(ref.energy)+' kcal for maintenance · '+Math.round(ref.low)+'–'+Math.round(ref.high)+' g protein/day · '+Math.round(ref.mealLow)+'–'+Math.round(ref.mealHigh)+' g per meal</p>':'')+
+ '<small>Estimates for '+fmt(date,{month:'short',day:'numeric'})+'. Three planned meals may cover only part of your day. Protein focus changes unassigned meals. Timeline checkoffs log one serving. Choose your portion below.</small>'+
+ '<div class="nutritionTools">'+profileFields()+fold('Logged food & extras',log+label('Food or snack','extraName')+'<div class="profileFields">'+['Calories','Protein (g)','Carbs (g)','Fat (g)'].map((x,i)=>label(x,'extra'+i,'number','','min="0" step="any"')).join('')+'</div>'+button('saveExtra','Log extra',true))+
+ fold('Sources & assumptions','<p>Approximate weights and representative foods from <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central, SR Legacy</a> and the Oatly Original label. Open a recipe for each ingredient source. Brands, portions and cooking methods vary.</p><p><a href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/equations-estimate-energy-requirement.html" target="_blank" rel="noopener">Adult maintenance equations</a> use age, sex, height, weight and activity. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6680710/" target="_blank" rel="noopener">Off-season bodybuilding review</a> informs the protein ranges. Protein focus rotates dishes by protein, using the adult per-meal range and roughly a quarter of maintenance energy as a ranking preference when available. This is not a complete diet prescription.</p>')+'</div></section>'
+}
 function foodCard(r,slot){
  const key=date+':'+slot;
  if(!r)return '<article class="dish"><h3>'+words()[slot]+'</h3><p>No match. Review exclusions or recipe choices.</p></article>';
- const like=s.likes?.includes(r.id);
- return '<article class="dish"><button class="cover secondary" data-slot="'+(slot||'')+'" data-read="'+r.id+'">'+photo(r.name,'dishCover')+'<span class="meta">'+(slot?words()[slot]:r.type)+' · '+duration(r)+'</span><strong>'+esc(r.name)+'</strong></button><button class="heart secondary" aria-label="Favorite '+esc(r.name)+'" aria-pressed="'+!!like+'" data-like="'+r.id+'">'+(like?'♥':'♡')+'</button>'+(slot?swapButton(date,slot):'')+(slot&&feedback===key?mealFeedback():'')+'</article>'
+ const like=s.likes?.includes(r.id),logged=day().foodLog?.[slot],count=slot?(s.servings?.[key]||1):1;
+ const actions=logged?'<button class="secondary small" data-unlog="'+slot+'">✓ Logged × '+logged.count+' · Undo</button>':'<div class="actions">'+swapButton(date,slot)+'<div class="portionLog"><select aria-label="Servings eaten for '+slot+'" id="ate'+slot+'">'+[.5,1,1.5,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(n===1?'selected':'')+'>'+n+'×</option>').join('')+'</select><button class="secondary small" data-logmeal="'+slot+'">Log eaten</button></div></div>';
+ return '<article class="dish"><button class="cover secondary" data-slot="'+(slot||'')+'" data-read="'+r.id+'">'+photo(r.name,'dishCover')+'<span class="meta">'+(slot?words()[slot]:r.type)+' · '+duration(r)+'</span><strong>'+esc(r.name)+'</strong>'+macroLine(macros(r,count))+(count>1?'<small>For '+count+' servings</small>':'')+'</button><button class="heart secondary" aria-label="Favorite '+esc(r.name)+'" aria-pressed="'+!!like+'" data-like="'+r.id+'">'+(like?'♥':'♡')+'</button>'+(slot?actions:'')+(slot&&feedback===key?mealFeedback():'')+'</article>'
 }
 function bookResults(){
  const terms=query.trim().toLowerCase().split(/\s+/);
  const pool=allowed(s).filter(r=>terms.every(q=>[r.name,r.flavor,...r.ingredients].join(' ').toLowerCase().includes(q))&&({
- All:true,Breakfast:r.type==='Breakfast',Mains:r.type!=='Breakfast','≤ 15 min':!r.rest&&r.time<=15,Favorites:s.likes?.includes(r.id),Vegetarian:r.tags.includes('vegetarian')
+ All:true,Breakfast:r.type==='Breakfast',Mains:r.type!=='Breakfast','≤ 15 min':!r.rest&&r.time<=15,'25 g+ protein':macros(r)[1]>=25,Favorites:s.likes?.includes(r.id),Vegetarian:r.tags.includes('vegetarian')
  })[bookFilter]);
  return pool.length?pool.map(r=>foodCard(r)).join(''):'<p>No matches. Try another search or filter.</p>'
 }
 function recipeBody(r){
  const pair=r.type==='Breakfast'?['breakfast']:['lunch','dinner'];
- return '<button class="secondary closeBook" aria-label="Close recipe" id="closeBook">×</button>'+photo(r.name,'dishCover')+'<div class="reading"><small>'+duration(r)+' · '+r.type+'</small><h2>'+esc(r.name)+'</h2><div class="actions"><h3>Ingredients</h3><label><select aria-label="Servings" id="portions">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(n===portions?'selected':'')+'>'+n+(n===1?' serving':' servings')+'</option>').join('')+'</select></label></div><ul id="measures">'+measures(r)+'</ul><h3>Method</h3><ol>'+r.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><small>Use a larger pan or cook in batches for extra servings. Check labels for allergens.</small>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener">Related recipe ↗</a>':'')+'<div class="actions"><input type="date" aria-label="Meal date" id="serveDate" value="'+date+'">'+pair.map(k=>'<button data-serve="'+k+'">Set '+words()[k].toLowerCase()+'</button>').join('')+'</div></div>'
+ return '<button class="secondary closeBook" aria-label="Close recipe" id="closeBook">×</button>'+photo(r.name,'dishCover')+'<div class="reading"><small>'+duration(r)+' · '+r.type+'</small><h2>'+esc(r.name)+'</h2><div id="recipeNutrition">'+nutrientDetail(r,portions)+'</div><div class="actions"><h3>Ingredients</h3><label><select aria-label="Servings" id="portions">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(n===portions?'selected':'')+'>'+n+(n===1?' serving':' servings')+'</option>').join('')+'</select></label></div><ul id="measures">'+measures(r)+'</ul><h3>Method</h3><ol>'+r.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><small>Use a larger pan or cook in batches for extra servings. Check labels for allergens.</small>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener">Related recipe ↗</a>':'')+'<div class="actions"><input type="date" aria-label="Meal date" id="serveDate" value="'+date+'">'+pair.map(k=>'<button data-serve="'+k+'">Set '+words()[k].toLowerCase()+'</button>').join('')+'<button class="secondary" id="logRecipeExtra">Log as extra</button></div></div>'
 }
 const measures=r=>r.measures.map(m=>'<li><span>'+esc(m.name)+'</span><strong>'+esc(quantity(m,portions))+'</strong></li>').join('');
-$('cook').onchange=e=>{if(e.target.id==='portions'){portions=+e.target.value;$('measures').innerHTML=measures(reading)}};
+$('cook').onchange=e=>{if(e.target.id==='portions'){portions=+e.target.value;$('measures').innerHTML=measures(reading);$('recipeNutrition').innerHTML=nutrientDetail(reading,portions)}};
 $('cook').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='closeBook')return $('cook').close();
+ if(b.id==='logRecipeExtra'&&$('serveDate').value){
+  date=$('serveDate').value;$('cook').close();
+  change(()=>{logMeal(day(),uid(),reading,portions);kitchenTab='Plan';notice='Logged '+reading.name+' × '+portions});
+  return
+ }
  if(b.dataset.serve&&$('serveDate').value){
   const k=b.dataset.serve;
+  if(s.days?.[$('serveDate').value]?.foodLog?.[k]){b.textContent='Already logged · undo first';return}
   date=$('serveDate').value;
   $('cook').close();
   change(()=>{(s.picks??={})[date+':'+k]=reading.id;(s.servings??={})[date+':'+k]=portions;kitchenTab='Plan';feedback='';undoMeal=null});
@@ -135,9 +171,9 @@ function mealPanel(){
  const days='<div class="foodDates"><button class="secondary" id="prev" aria-label="Previous day">‹</button>'+weekStrip()+'<button class="secondary" id="next" aria-label="Next day">›</button></div>';
  let body;
  if(kitchenTab==='Plan'){
-  body=days+'<div class="foodGrid">'+slots.map(k=>foodCard(plan[k],k)).join('')+'</div><div class="actions"><button class="secondary" data-kitchen="Recipes">Browse '+pool.length+' recipes ↗</button>'+button('backToday','Today',true)+'</div>'
+  body=days+nutritionPanel(plan)+'<div class="foodGrid">'+slots.map(k=>foodCard(plan[k],k)).join('')+'</div><div class="actions"><button class="secondary" data-kitchen="Recipes">Browse '+pool.length+' recipes ↗</button>'+button('backToday','Today',true)+'</div>'
  }else if(kitchenTab==='Recipes'){
-  body='<input id="searchBook" type="search" aria-label="Search recipes" placeholder="Search by dish, ingredient or flavor" value="'+esc(query)+'"><div class="flavors">'+['All','Breakfast','Mains','≤ 15 min','Vegetarian','Favorites'].map(x=>'<button class="secondary small" data-bookfilter="'+x+'"'+picked(bookFilter,x)+'>'+x+'</button>').join('')+'</div><div class="foodGrid" id="matches">'+bookResults()+'</div>'
+  body='<input id="searchBook" type="search" aria-label="Search recipes" placeholder="Search by dish, ingredient or flavor" value="'+esc(query)+'"><div class="flavors">'+['All','Breakfast','Mains','≤ 15 min','25 g+ protein','Vegetarian','Favorites'].map(x=>'<button class="secondary small" data-bookfilter="'+x+'"'+picked(bookFilter,x)+'>'+x+'</button>').join('')+'</div><div class="foodGrid" id="matches">'+bookResults()+'</div>'
  }else{
   const totals=new Map();
   for(let i=0;i<7;i++){
@@ -274,6 +310,23 @@ $('screen').addEventListener('change',e=>{const el=e.target;if(el.id==='filter')
 $('screen').addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el)return;const id=el.id;const val=x=>$(x)?.value?.trim()||'';const w=words();
  const data=el.dataset;
+ if(id==='saveNutrition'){
+  const p={age:+val('age'),weight:+val('weight'),height:+val('height'),units:val('units'),sex:val('sex'),activity:val('activity')===''?null:+val('activity')};
+  if(!reference(p)){$('profileError').textContent=p.age>0&&p.age<19?'Adult formulas start at 19. You can still track meals without a profile.':'Check every field, including height and weight units.';return}
+  return change(()=>{s.nutrition=p;s.trainingMeals=true})
+ }
+ if(id==='clearNutrition')return change(()=>{delete s.nutrition;s.trainingMeals=false});
+ if(id==='trainingMeals')return change(()=>s.trainingMeals=!s.trainingMeals);
+ if(data.logmeal||data.unlog)return change(()=>{
+  const k=data.logmeal||data.unlog,d=day();
+  logMeal(d,k,data.logmeal?menu(s,date)[k]:null,data.logmeal?(+val('ate'+k)||1):1);
+  if(slots.includes(k))d.checks['meal:'+k]=!!data.logmeal
+ });
+ if(id==='saveExtra'){
+  const nums=[0,1,2,3].map(i=>val('extra'+i));
+  if(!val('extraName')||nums.some(n=>!n||!Number.isFinite(+n)||+n<0)){const missing=!val('extraName')?'extraName':'extra'+nums.findIndex(n=>!n||!Number.isFinite(+n)||+n<0);$(missing).focus();return}
+  return change(()=>{(day().foodLog??={})[uid()]={name:val('extraName'),values:nums.map(Number),count:1}})
+ }
  if(data.read){reading=dishes.find(x=>x.id===data.read);portions=s.servings?.[date+':'+data.slot]||1;$('cook').innerHTML=recipeBody(reading);$('cook').showModal();$('cook').scrollTop=0;return}
  if(data.kitchen){kitchenTab=data.kitchen;render();window.scrollTo?.(0,0);return}
  if(data.bookfilter){bookFilter=data.bookfilter;render();return}
@@ -301,6 +354,7 @@ $('screen').addEventListener('click',async e=>{
  if(el.dataset.tick)return change(()=>{
   const b=route(s,date).rows.find(x=>x.key===el.dataset.tick),d=day(),on=!doneFor(b,d);
   delete d.checks[b.start+'|'+b.title];d.checks[b.key]=on;
+  if(b.kind==='meal'&&!b.custom&&slots.includes(b.title))logMeal(d,b.title,on?menu(s,date)[b.title]:null,1);
   if(b.goal&&b.kind!=='fixed'){
    if(on)(d.edits??={})[b.key]={goal:b.goal,step:b.step,title:b.title,kind:b.kind,start:b.start,end:b.end,custom:true};
    else if(d.edits)delete d.edits[b.key]

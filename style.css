@@ -199,3 +199,24 @@ button:focus-visible,summary:focus-visible{outline:2px solid currentColor;outlin
 body[data-view=meals] #tasteOptions[hidden]{display:none}
 :root[data-surface=linen] .dish button.cover.secondary,:root[data-surface=linen] .ktabs button.secondary{background:none}
 :root[data-surface=linen] .ktabs button[aria-pressed=true]{border-bottom-color:currentColor}
+.nutrition{display:grid;gap:14px;padding:20px 22px;background:#8881;border:1px solid var(--line);border-radius:18px}
+.nutritionTools,.profileFields,.macroStats{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.nutritionTools{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.nutritionTools details[open]{grid-column:1/-1}
+.nutritionTools details{font-size:14px;gap:12px}
+.nutritionTools details p{margin:10px 0}
+.profileFields{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.nutrition small,.macroStats small,.macroLine{font-size:12px;color:var(--muted)}
+.macroStats strong{display:block;font-size:clamp(18px,2vw,27px);font-weight:550;letter-spacing:-.04em}
+.macroLine{display:block;line-height:1.7;font-weight:450}
+.macroLine b{font-weight:650;color:var(--accent)}
+[data-surface=linen] .macroLine b{color:var(--ink)}
+#recipeNutrition details{margin-top:10px;font-size:13px}
+#recipeNutrition p{padding:6px 0}
+.dish>.actions{margin-top:auto;justify-content:start}
+.dish>.actions .swap{margin:0}
+#trainingMeals[aria-pressed=true]{background:var(--wash);border-color:var(--accent)}
+#profileError{padding:6px 0}
+@media(max-width:820px){.nutritionTools{grid-template-columns:1fr}.nutrition{padding:14px}.macroStats{grid-template-columns:1fr 1fr}.nutritionTools details{padding:9px}}
+.portionLog{display:flex;align-items:center;gap:5px}
+.portionLog select{width:auto;padding:7px 5px;font-size:13px}

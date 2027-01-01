@@ -1,5 +1,6 @@
+import {macros,reference,rankTraining} from './nutrition.js';
 import {recipeLibrary} from './coach.js?v=44e9b77';
-const units=new Set('cup tbsp tsp oz slices slice clove cloves stalk leaves can'.split(' '));
+const units=new Set('cup cups tbsp tsp oz slices slice clove cloves stalk leaves can'.split(' '));
 function parseMeasure(entry){
  const [amount,...rest]=entry.split(' ');
  const unit=units.has(rest[0])?rest.shift():'';
@@ -96,14 +97,25 @@ const fits=(r,slot)=>(slot==='breakfast')===(r.type==='Breakfast');
 export function menu(s,date,pool=allowed(s)){
  const day=Math.floor(Date.parse(date+'T00:00:00Z')/86400000),out={};
  for(const slot of slots){
-  const choices=pool.filter(r=>fits(r,slot)),id=s.picks?.[date+':'+slot];
+  let choices=pool.filter(r=>fits(r,slot));
+  const logged=s.days?.[date]?.foodLog?.[slot];
+  if(logged?.id&&dishes.some(r=>r.id===logged.id)){out[slot]=dishes.find(r=>r.id===logged.id);continue}
+  const id=s.picks?.[date+':'+slot];
+  const pinned=choices.find(r=>r.id===id);
+  if(s.trainingMeals){
+   const ranked=rankTraining(choices,reference(s.nutrition));
+   const best=ranked.filter(r=>macros(r)[1]>=25);
+   choices=(best.length>=2?best:ranked).slice(0,slot==='breakfast'?4:7);
+   if(slot==='dinner'&&choices.length>1)choices=choices.filter(r=>r!==out.lunch);
+  }
   const index=slot==='breakfast'?day:day*2+(slot==='dinner'?1:0);
   const offset=((index%choices.length)+choices.length)%choices.length;
-  out[slot]=choices.find(r=>r.id===id)||choices[offset]
+  out[slot]=pinned||choices[offset]
  }
  return out
 }
 export function swap(s,date,slot){
+ if(s.days?.[date]?.foodLog?.[slot])return null;
  const pool=allowed(s),current=menu(s,date,pool),key=date+':'+slot,old=current[slot];
  const other=slot==='dinner'?current.lunch:current.dinner;
  const prompt=(s.craving||'').toLowerCase(),limit=prompt.match(/(\d+)\s*(?:m|min|minutes?)\b/);
@@ -117,8 +129,8 @@ export function swap(s,date,slot){
   const text=words(r),tokens=prompt.split(/[^a-z]+/).filter(x=>x.length>2);
   const match=Math.min(4,tokens.filter(x=>text.includes(x)).length);
   const affinity=likes.map(id=>dishes.find(x=>x.id===id)).filter(Boolean).reduce((n,x)=>n+x.ingredients.filter(i=>r.ingredients.includes(i)).length,0);
-  const personal=Math.min(6,prefs.filter(x=>text.includes(x)).length*2)+(protein&&text.includes('protein')?3:0);
-  return personal+match*30+(likes.includes(r.id)?8:0)+Math.min(5,affinity)-Math.min(12,3*(skip[r.id]||0))-(r===other?80:0)-(history.includes(r.id)?200-history.indexOf(r.id):0)-r.time*(/fast|quick/.test(prompt)?.7:.04)
+  const personal=Math.min(6,prefs.filter(x=>text.includes(x)).length*2)+(protein&&macros(r)[1]>=25?3:0);
+  return personal+(s.trainingMeals?Math.min(40,macros(r)[1]):0)+(/high protein/i.test(prompt)?Math.min(50,macros(r)[1]):0)+match*30+(likes.includes(r.id)?8:0)+Math.min(5,affinity)-Math.min(12,3*(skip[r.id]||0))-(r===other?80:0)-(history.includes(r.id)?200-history.indexOf(r.id):0)-r.time*(/fast|quick/.test(prompt)?.7:.04)
  };
  candidates.sort((a,b)=>score(b)-score(a));
  const next=candidates[0];
