@@ -3,7 +3,7 @@ import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=kitchen4';
 import {shift,stepsFor,route,opening} from './guide.js?v=growth1';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
 import {recipeLibrary,buildProfile,wholeDay,milestones,selectRecipes,menuForDay,sources} from './coach.js?v=44e9b77';
-import {training,plans,session,detail,preview} from './training.js?v=growth1';
+import {training,plans,session,detail,preview} from './training.js?v=film1';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hostedGoogleClientId=location.origin==='https://evdooky.github.io'?'561339873856-5h20pbaaj9u4dakpj843uhv01kni7mj4.apps.googleusercontent.com':'';
@@ -38,7 +38,7 @@ function syncLabels(){
  $('setupTitle').textContent=t('Tell me about the life you want to build.','Imagina tu vida ideal.','Imaginez votre vie idéale.');
  $('setupHelp').textContent=t('Include goals, class or work hours, and time you want to keep free. Saving replaces your goals and original schedule. Matching goals keep their progress.','Describe tu semana para renovar metas y horarios.','Décrivez votre semaine pour revoir vos objectifs et horaires.');
  $('briefLabel').textContent=t('Your life, in your own words','Tu vida, en tus palabras','Votre vie, avec vos mots');
- $('brief').placeholder='I want to earn strong grades, improve my strength and build a consistent routine. I have class Tue Thu 13:30–14:50. I can train 3 days a week, have gym access and like chicken, rice and oats. I wake up at 7am and go to bed at 10pm.';
+ $('brief').placeholder='I want to earn strong grades, improve my strength and build a consistent routine. I have class Tue Thu 1:30 PM–2:50 PM. I can train 3 days a week, have gym access and like chicken, rice and oats. I wake up at 7am and go to bed at 10pm.';
  $('startLabel').textContent=t('Day starts','Inicio del día','Début de journée');$('endLabel').textContent=t('Day ends','Fin del día','Fin de journée');
  $('preferencesLabel').textContent=t('Food preferences, allergies, equipment and schedule constraints','Preferencias, alergias, equipo y restricciones','Préférences alimentaires, allergies, équipement et contraintes');$('preferences').placeholder=t('Optional: vegetarian, no dairy, access to gym, evening classes…','Opcional: vegetariano, sin lácteos, gimnasio…','Facultatif : végétarien, sans lait, salle de sport…');
  $('privacy').textContent=t('Runs locally. Imported text stays on this device; no AI service receives your profile.','Los datos permanecen en este dispositivo.','Les données restent sur cet appareil.');
@@ -47,11 +47,18 @@ function syncLabels(){
 let filter='all',draft='',review=null;
 const locale=()=>['en','es','fr'][s.language];
 const fmt=(key,opt)=>new Intl.DateTimeFormat(locale(),opt).format(new Date(key+'T12:00:00'));
-const clock=x=>s.clock24?x:((+x.slice(0,2)%12)||12)+x.slice(2)+(+x.slice(0,2)<12?' am':' pm');
+const clock=x=>((+x.slice(0,2)%12)||12)+x.slice(2)+(+x.slice(0,2)<12?' AM':' PM');
 const kinds={fixed:'◆',routine:'◐',meal:'◒',prep:'◒',recovery:'☼',training:'↗',priority:'◎',study:'▤'};
 const category=k=>({fixed:'Calendar',routine:'Routine',meal:'Meal',prep:'Meal prep',recovery:'Recovery',training:'Training',priority:'Focus',study:'Study'}[k]||k);
 const go=(key,title)=>'<button type="button" class="secondary small" data-go="'+key+'">'+esc(title)+' ↗</button>';
 const fold=(name,body)=>'<details><summary>'+esc(name)+'</summary>'+body+'</details>';
+function readTime(id){
+ const input=$(id),m=input.value.trim().match(/^(0?[1-9]|1[0-2])(?::([0-5]\d))?\s*(am|pm)$/i);
+ if(!m){input.setCustomValidity('Enter a time like 3:15 PM');input.reportValidity();return null}
+ input.setCustomValidity('');
+ return String(+m[1]%12+(m[3].toUpperCase()==='PM'?12:0)).padStart(2,'0')+':'+(m[2]||'00')
+}
+for(const id of ['start','end','blockStart','blockEnd'])$(id).addEventListener('input',()=>$(id).setCustomValidity(''));
 const doneFor=(x,d)=>!!(d.checks?.[x.key]||d.checks?.[x.start+'|'+x.title]);
 const progress=(n,total)=>'<progress value="'+n+'" max="'+Math.max(total,1)+'"></progress>';
 function nextStep(i){
@@ -226,7 +233,7 @@ function weekCoverage(state,from,now){
    busy.push({date:key,start:b.start,end:b.end});
    if(b.goal&&state.goals.includes(b.goal)&&!state.milestones?.[state.goals.indexOf(b.goal)+'-'+b.step]&&!doneFor(b,state.days[key]||{})&&(key!==from||b.end>now)){
     const list=covered.get(b.goal)||[];
-    list.push(key+' · '+b.start+'–'+b.end);
+    list.push(key+' · '+clock(b.start)+'–'+clock(b.end));
     covered.set(b.goal,list);
    }
   }
@@ -293,10 +300,10 @@ function startFocus(){
 }
 function previewBrief(){
  const form=$('onboarding');
- if(!form.reportValidity())return;
- const p=buildProfile($('brief').value,{start:$('start').value,end:$('end').value,preferences:$('preferences').value});
- const lines=[...p.goals,...p.events.map(x=>x.title+' · '+x.start+'–'+x.end),...p.tasks.map(x=>x.title),...p.unparsed.map(x=>'Review · '+x)];
- $('previewPlan').innerHTML='<h3>Your plan · '+esc(p.start)+'–'+esc(p.end)+'</h3>'+lines.map(x=>'<p>'+esc(x)+'</p>').join('');
+ if(!form.reportValidity())return;const start=readTime('start'),end=readTime('end');if(!start||!end)return;if(start>=end){$('start').closest('details').open=true;$('end').setCustomValidity('End must be after start');return $('end').reportValidity()}
+ const p=buildProfile($('brief').value,{start,end,preferences:$('preferences').value});
+ const lines=[...p.goals,...p.events.map(x=>x.title+' · '+clock(x.start)+'–'+clock(x.end)),...p.tasks.map(x=>x.title),...p.unparsed.map(x=>'Review · '+x)];
+ $('previewPlan').innerHTML='<h3>Your plan · '+clock(p.start)+'–'+clock(p.end)+'</h3>'+lines.map(x=>'<p>'+esc(x)+'</p>').join('');
 }
 
 function weeklyPanel(){
@@ -304,7 +311,7 @@ function weeklyPanel(){
  const booked=pending.filter(x=>x.slot);
  return panel('Next 7 days', '<p>One session per active goal · '+covered.size+' covered</p>'+
  [...covered].map(([g,times])=>fold(g+' · '+times.length+' scheduled',times.map(x=>'<p>'+x+'</p>').join(''))).join('')+
- pending.map(({goal,title,slot})=>'<p><strong>'+esc(goal)+'</strong><br>'+esc(title)+'<br>'+(slot?slot.date+' · '+slot.start+'–'+slot.end:'Deferred · no remaining day with a free 20-minute window')+'</p>').join('')+
+ pending.map(({goal,title,slot})=>'<p><strong>'+esc(goal)+'</strong><br>'+esc(title)+'<br>'+(slot?slot.date+' · '+clock(slot.start)+'–'+clock(slot.end):'Deferred · no remaining day with a free 20-minute window')+'</p>').join('')+
  (booked.length?button('coverWeek','Book '+booked.length+' open session'+(booked.length===1?'':'s')):''));
 }
 
@@ -341,7 +348,7 @@ $('hideTime').onclick=()=>{ $('timeEditor').close();applyPlan(()=>(day().edits??
 $('blockDate').oninput=$('blockEnd').oninput=$('blockStart').oninput=()=>$('blockEnd').setCustomValidity('');
 $('editTime').onsubmit=e=>{
  e.preventDefault();
- const title=$('blockName').value.trim(),start=$('blockStart').value,end=$('blockEnd').value;
+ const title=$('blockName').value.trim(),start=readTime('blockStart'),end=readTime('blockEnd');if(!start||!end)return;
  if(!title)return $('blockName').focus();
  if(start>=end){$('blockEnd').setCustomValidity('Choose a later end time');return $('blockEnd').reportValidity()}
  const targetDay=editing?date:$('blockDate').value;
@@ -351,7 +358,7 @@ $('editTime').onsubmit=e=>{
  const conflict=clash||series;
  if(conflict){
   pulse([20,40,20]);
-  $('blockEnd').setCustomValidity('Overlaps '+displayName({...conflict,custom:true})+' ('+conflict.start+'–'+conflict.end+'). Choose another time.');
+  $('blockEnd').setCustomValidity('Overlaps '+displayName({...conflict,custom:true})+' ('+clock(conflict.start)+'–'+clock(conflict.end)+'). Choose another time.');
   return $('blockEnd').reportValidity();
  }
  $('timeEditor').close();applyPlan(()=>{
@@ -385,7 +392,30 @@ function logLift(el){
   if(el.checked)pulse(n===all.length?[18,50,18]:12);
  }
 }
-$('liftDialog').onclick=e=>{if(e.target.id==='closeLift')$('liftDialog').close()};
+function startFilm(){
+ const v=$('repVideo');if(!v?.play)return;
+ const status=$('filmStatus');
+ v.muted=true;
+ const play=()=>{if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)v.play().catch(()=>{})};
+ v.onplaying=()=>status.textContent='';
+ v.onerror=()=>{
+  if(v.dataset.alt){const next=v.dataset.alt;delete v.dataset.alt;v.src=next;play();return}
+  status.textContent='Video unavailable. Use the execution guide below.';
+ };
+ if(v.error)v.onerror();else play()
+}
+$('liftDialog').onclose=()=>{const v=$('repVideo');if(v?.pause){v.onerror=null;v.pause();v.removeAttribute('src');v.load()}};
+$('liftDialog').onclick=e=>{
+ if(e.target.id==='closeLift')return $('liftDialog').close();
+ const v=$('repVideo');if(!v)return;
+ if(e.target.dataset.rate){
+  v.playbackRate=Number(e.target.dataset.rate);
+  for(const b of $('liftDialog').querySelectorAll('[data-rate]'))b.setAttribute('aria-pressed',String(b===e.target));
+  v.play().catch(()=>{});
+ }
+ if(e.target.id==='replayRep'){v.currentTime=0;v.play().catch(()=>{})}
+};
+
 $('screen').addEventListener('input',e=>{
  if(e.target.dataset.lift)return logLift(e.target);
  if(e.target.id==='searchBook'){query=e.target.value;$('matches').innerHTML=bookResults();return}
@@ -393,7 +423,7 @@ $('screen').addEventListener('input',e=>{
  if(e.target.id==='idea'){draft=e.target.value;review=null;document.querySelector('.proposal')?.remove()}});
 function appearance(){
  const buttons=(key,values,fallback)=>'<div class="choices">'+values.map(x=>'<button type="button" class="swatch '+x+'" data-'+key+'="'+x+'" aria-pressed="'+((s[key]||fallback)===x)+'">'+x+'</button>').join('')+'</div>';
- return panel(t('Appearance','Apariencia','Apparence'),'<small>'+t('Surface','Fondo','Fond')+'</small>'+buttons('surface',['graphite','midnight','linen'],'graphite')+'<small>'+t('Accent color','Color','Couleur')+'</small>'+buttons('theme',['sage','sky','apricot','silver','iris','rose'],'sage')+['compact','clock24','haptics'].map((x,i)=>'<label class="milestone"><input type="checkbox" data-option="'+x+'" '+(s[x]?'checked':'')+'>'+(['Compact timeline','24-hour clock','Haptic feedback where supported'][i])+'</label>').join(''),'wide')
+ return panel(t('Appearance','Apariencia','Apparence'),'<small>'+t('Surface','Fondo','Fond')+'</small>'+buttons('surface',['graphite','midnight','linen'],'graphite')+'<small>'+t('Accent color','Color','Couleur')+'</small>'+buttons('theme',['sage','sky','apricot','silver','iris','rose'],'sage')+['compact','haptics'].map((x,i)=>'<label class="milestone"><input type="checkbox" data-option="'+x+'" '+(s[x]?'checked':'')+'>'+(['Compact timeline','Haptic feedback where supported'][i])+'</label>').join(''),'wide')
 }
 function personalize(look){
  $('lookTab').setAttribute('aria-pressed',String(look));
@@ -446,10 +476,10 @@ function move(n){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);dat
 $('nav').addEventListener('click',e=>{const target=e.target.closest('[data-view]');if(target){if(target.dataset.view==='today')date=dayKey();filter='all';view=target.dataset.view;window.scrollTo(0,0);notice='';render()}});
 $('language').onchange=()=>change(()=>s.language=Number($('language').value));
 $('setupButton').onclick=()=>openSetup(true);
-function openSetup(look){$('previewPlan').replaceChildren();$('end').setCustomValidity('');personalize(look);$('brief').value=s.brief;$('preferences').value=s.preferences||'';$('start').value=s.start;$('end').value=s.end;$('setup').showModal()};
+function openSetup(look){$('start').setCustomValidity('');$('previewPlan').replaceChildren();$('end').setCustomValidity('');personalize(look);$('brief').value=s.brief;$('preferences').value=s.preferences||'';$('start').value=clock(s.start);$('end').value=clock(s.end);$('setup').showModal()};
 $('cancelSetup').onclick=()=>$('setup').close();
-$('exampleBrief').onclick=()=>{$('brief').value='I want to get excellent grades, grow stronger, and have more energy. I am 20 and have been lifting for a year. I train 4 days a week. Class Tue Thu 13:30–14:50. Work Fri 09:00–14:00. I like chicken, rice and berries, and have gym access. Wake up at 7am and go to bed at 10pm.'};
-$('onboarding').onsubmit=e=>{e.preventDefault();if(!$('brief').value.trim())return $('brief').focus();if($('start').value>=$('end').value){$('start').closest('details').open=true;$('end').setCustomValidity('End must be after start');$('end').reportValidity();return}$('end').setCustomValidity('');const p=buildProfile($('brief').value,{start:$('start').value,end:$('end').value,preferences:$('preferences').value});change(()=>{s.brief=$('brief').value;s.preferences=p.preferences;s.start=p.start;s.end=p.end;const oldGoals=s.goals,oldMarks=s.milestones||{};s.goals=p.goals;s.split=p.split;s.blueprint={...p,events:undefined,tasks:undefined,goals:undefined,preferences:undefined,split:undefined};s.milestones=Object.fromEntries(p.goals.flatMap((g,i)=>[0,1,2].map(j=>[i+'-'+j,!!oldMarks[oldGoals.indexOf(g)+'-'+j]])));s.events=[...s.events.filter(x=>x.source!=='prompt'),...p.events.map(x=>({...x,source:'prompt'})).filter(e=>!s.events.some(x=>x.source!=='prompt'&&x.title===e.title&&x.start===e.start&&x.end===e.end&&String(x.weekdays)===String(e.weekdays)))];s.tasks=[...s.tasks,...p.tasks.filter(e=>!s.tasks.some(x=>x.title===e.title&&x.due===e.due))];s.unparsed=p.unparsed;filter='all';if(view!=='week')view='today';notice=p.unparsed.length?'Check these times · '+p.unparsed.join(', '):'Your week is ready.'});$('setup').close()};
+$('exampleBrief').onclick=()=>{$('brief').value='I want to get excellent grades, grow stronger, and have more energy. I am 20 and have been lifting for a year. I train 4 days a week. Class Tue Thu 1:30 PM–2:50 PM. Work Fri 9:00 AM–2:00 PM. I like chicken, rice and berries, and have gym access. Wake up at 7am and go to bed at 10pm.'};
+$('onboarding').onsubmit=e=>{e.preventDefault();if(!$('brief').value.trim())return $('brief').focus();const start=readTime('start'),end=readTime('end');if(!start||!end)return;if(start>=end){$('start').closest('details').open=true;$('end').setCustomValidity('End must be after start');$('end').reportValidity();return}$('end').setCustomValidity('');const p=buildProfile($('brief').value,{start,end,preferences:$('preferences').value});change(()=>{s.brief=$('brief').value;s.preferences=p.preferences;s.start=p.start;s.end=p.end;const oldGoals=s.goals,oldMarks=s.milestones||{};s.goals=p.goals;s.split=p.split;s.blueprint={...p,events:undefined,tasks:undefined,goals:undefined,preferences:undefined,split:undefined};s.milestones=Object.fromEntries(p.goals.flatMap((g,i)=>[0,1,2].map(j=>[i+'-'+j,!!oldMarks[oldGoals.indexOf(g)+'-'+j]])));s.events=[...s.events.filter(x=>x.source!=='prompt'),...p.events.map(x=>({...x,source:'prompt'})).filter(e=>!s.events.some(x=>x.source!=='prompt'&&x.title===e.title&&x.start===e.start&&x.end===e.end&&String(x.weekdays)===String(e.weekdays)))];s.tasks=[...s.tasks,...p.tasks.filter(e=>!s.tasks.some(x=>x.title===e.title&&x.due===e.due))];s.unparsed=p.unparsed;filter='all';if(view!=='week')view='today';notice=p.unparsed.length?'Check these times · '+p.unparsed.join(', '):'Your week is ready.'});$('setup').close()};
 
 $('end').oninput=()=>$('end').setCustomValidity('');
 function download(name,body){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -501,7 +531,7 @@ $('screen').addEventListener('click',async e=>{
   });
  }
  if(data.anatomy){
-  $('liftDialog').innerHTML=detail(data.anatomy);$('liftDialog').showModal();$('liftDialog').scrollTop=0;return;
+  $('liftDialog').innerHTML=detail(data.anatomy);$('liftDialog').showModal();$('liftDialog').scrollTop=0;startFilm();return;
  }
  if(data.more||data.less){
   const logs=editableLift(data.more||data.less);
@@ -580,7 +610,7 @@ $('screen').addEventListener('click',async e=>{
   const {pending}=weekCoverage(s,dayKey(),new Date().toTimeString().slice(0,5));
   const additions=pending.filter(x=>x.slot);
   if(!additions.length)return render();
-  if(confirm(additions.map(x=>x.goal+' · '+x.slot.date+' '+x.slot.start).join('\n')+'\nBook these sessions?'))
+  if(confirm(additions.map(x=>x.goal+' · '+x.slot.date+' '+clock(x.slot.start)).join('\n')+'\nBook these sessions?'))
    applyPlan(()=>{for(const {slot,...item} of additions)s.events.push({...slot,...item,id:uid(),source:'goal'})});
   return;
  }
@@ -592,7 +622,7 @@ $('screen').addEventListener('click',async e=>{
  if(id==='rescueDay'&&date===dayKey()){
   const changes=rescue(s,date,new Date().toTimeString().slice(0,5));
   if(!changes.length)return alert('No missed flexible blocks. Your schedule is up to date.');
-  const summary=changes.map(({b,slot})=>displayName(b)+' · '+b.start+' → '+(slot?slot.start:'No room today, left in place')).join('\n');
+  const summary=changes.map(({b,slot})=>displayName(b)+' · '+clock(b.start)+' → '+(slot?clock(slot.start):'No room today, left in place')).join('\n');
   if(!changes.some(x=>x.slot))return alert(summary);
   if(confirm(summary+'\nMove these blocks?'))applyPlan(()=>{
    const d=day(),edits=d.edits??={};
@@ -609,7 +639,7 @@ $('screen').addEventListener('click',async e=>{
   const b=editing;
   $('blockName').value=b?displayName(b):'';
   $('blockName').readOnly=b?.kind==='meal'&&!b.custom;
-  $('blockStart').value=b?.start||'09:00';$('blockEnd').value=b?.end||'10:00';
+  $('blockStart').value=clock(b?.start||'09:00');$('blockEnd').value=clock(b?.end||'10:00');$('blockStart').setCustomValidity('');
   $('blockDate').value=date;$('blockDate').disabled=!!b;
   $('editHeading').textContent=b?.weekdays?'Edit weekly series':b?'Edit block':'Add time';
   $('hideTime').hidden=!b||b.kind==='fixed';
