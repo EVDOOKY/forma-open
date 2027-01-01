@@ -1,3 +1,4 @@
+import {diagram,cues} from './form.js?v=growth1';
 // Pattern, primary and secondary regions, working range, and exercise variants.
 // Equipment: H bodyweight, D dumbbells, G gym.
 const catalog=`
@@ -102,18 +103,63 @@ function key(label){
 }
 const equip=s=>s.gear||(s.blueprint?.equipment==='home'?'H':'G');
 const fits=(x,gear)=>gear==='G'||x.gear==='H'||x.gear===gear;
+const growth={
+ push:'barbell:4 chestpress:2 press:3 lateral:3 rope:3',
+ pull:'pulldown:4 row:3 fly:3 curl:3 hammer:2',
+ legs:'hack:3 hinge:3 dsplit:2 seatedcurl:2 calf:3',
+ upper:'barbell:4 row:3 pulldown:3 press:2 lateral:3 rope:2',
+ upperB:'barbell:4 cable:3 neutral:3 lateral:3 hammer:2 rope:2',
+ lower:'hack:4 hinge:3 lunge:2 seatedcurl:2 calf:3',
+ lowerB:'legpress:3 thrust:3 pronecurl:3 split:2 calf:3 deadbug:2',
+ full:'barbell:3 squat:3 row:3 hinge:3 lateral:2',
+ fullB:'legpress:3 bench:3 pulldown:3 thrust:2 seatedcurl:2 curl:2',
+ fullC:'barbell:3 cable:3 hack:3 hinge:3 press:2 rope:2'
+};
+const compound=['Horizontal press','Horizontal pull','Vertical pull','Overhead press','Squat','Hip hinge','Single-leg squat','Hip extension'];
+export function recommendation(s){
+ const text=[s.brief,...(s.goals||[])].join(' ');
+ const n=Number(text.match(/(?:train|lift|work out|gym)\s*(?:for\s*)?([2-6])\s*(?:days|times)/i)?.[1])||Object.values(s.split).filter(x=>key(x)).length||3;
+ return Object.keys(plans)[n>=5?4:n===4?3:n===3?1:0]
+}
+export function preview(name,gear){
+ const schedule=plans[name];
+ if(!schedule)return 'Your current weekdays stay in place.';
+ const state={split:Object.fromEntries(schedule.map((x,i)=>[(i+1)%7,x])),gear,growth:true,days:{}};
+ return schedule.map((label,i)=>{
+ const l=session(state,'2027-01-'+String(i+4).padStart(2,'0')).list;
+ return '<div class="previewDay"><b>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]+'</b><div>'+(label||'Recovery')+(l.length?' · '+l.reduce((n,m)=>n+m.logs.length,0)+' sets<small>'+l.map(m=>m.name+' × '+m.logs.length).join(' · ')+'</small>':'')+'</div></div>'
+ }).join('')
+}
+function selector(s,gear){
+ const best=recommendation(s),options=Object.keys(plans).map(n=>opt(n,n,n===best)).join('');
+ return '<section class="panel program"><small class="eyebrow">Recommended split</small><h2>'+best+'</h2><p>'+(
+ best===Object.keys(plans)[4]?'Two upper and two lower exposures with Thursday and Sunday off. In the gym, bench comes first Monday and Friday.':best===Object.keys(plans)[3]?'Train each region twice while keeping three days open for recovery.':'Full body keeps each major movement in the rotation across a short week.')+'</p><label>Compare schedules<select id="gymPlan">'+options+opt('keep','Keep current schedule',false)+'</select></label><label>Equipment<select id="gymGear">'+Object.entries(gearName).map(([id,n])=>opt(id,n,id===gear)).join('')+'</select></label><details><summary>Preview all seven days</summary><div id="weekPreview">'+preview(best,gear)+'</div></details><p>Apply to unlogged days. Gym includes free weights and machines.</p><div class="actions"><button id="gymApply">Apply plan</button><button class="secondary" id="editSplit">Edit weekdays</button></div></section>'
+}
+function progression(x,prior){
+ if(!prior||x.timed)return '';
+ const top=Number(x.range.split('–')[1]);
+ const reached=prior.length>=x.logs.length&&prior.every(l=>l.done&&Number(l.reps)>=top);
+ return '<p class="liftTarget">'+(reached?'Last session reached the top of the range. If technique was clean with reps left, use the smallest increase.':'Repeat your last clean load. Aim for one more rep within range before adding weight.')+'</p>'
+}
+
 export function session(s,date){
  const day=s.days[date]||{},weekday=new Date(date+'T12:00:00').getDay();
  const label=day.gymTitle||s.split[weekday]||'Recovery',gear=day.gymGear||equip(s);
  const db={...routines,pull:'row fly curl deadbug',upper:'bench row press lateral curl kick',upperB:'bent floorpress seatedraise proneT hammer lying',lowerB:'squat bridge stagger dsplit calf deadbug',fullB:'hinge press row lunge pushup',fullC:'squat bent bench stagger lateral deadbug'};
- const bases=day.gymOrder||((gear==='H'?home:gear==='D'?db:routines)[key(label)]||'').split(' ').filter(Boolean);
+ const program=day.gymGrowth??(day.gymOrder?false:s.growth);
+ const scheme=program&&gear==='G'&&growth[key(label)];
+ const targets=scheme?Object.fromEntries(scheme.split(' ').map(t=>t.split(':'))):{};
+ const bases=day.gymOrder||(scheme?Object.keys(targets):null)||((gear==='H'?home:gear==='D'?db:routines)[key(label)]||'').split(' ').filter(Boolean);
  const list=bases.map(base=>{
   const move=moves[base],pool=groups[move.group].map(i=>moves[i]).filter(x=>fits(x,gear));
   const original=pool.find(x=>x.id===base)||pool[0];
   if(!original)return null;
   const x=pool.find(x=>x.id===day.replacements?.[base])||original;
   const timed=['plank','towel'].includes(x.id);
-  return {...x,base,pool,timed,range:timed?'15–30 sec':x.range,logs:day.lifts?.[x.id]||[{},{}]}
+  const big=compound.includes(x.group),heavy=x.id==='barbell'&&['upper','push','full'].includes(key(label));
+  const range=timed?'15–30 sec':program&&heavy?'5–8':program&&x.id==='barbell'?'8–10':x.range;
+  const count=program?Number(targets[base]||3):2;
+  return {...x,base,pool,timed,range,rest:big?'2–3 min':'90–120 sec',logs:day.lifts?.[x.id]||Array.from({length:count},()=>({}))}
  }).filter(Boolean);
  return {label,gear,list,bases}
 }
@@ -149,18 +195,17 @@ export function training(s,date,esc,fmt,shift){
   const k=shift(start,i),t=s.days[k]?.gymTitle||s.split[wd]||'Rest';
   return '<button class="secondary" data-pick="'+k+'" aria-pressed="'+(date===k)+'">'+fmt(k,{weekday:'short'})+' '+Number(k.slice(-2))+'<small>'+esc(t)+'</small></button>'
  }).join('');
- const options=Object.keys(plans).map(n=>opt(n,n,false)).join('');
- const settings='<details class="panel" '+(!Object.values(s.split).some(x=>key(x))?'open':'')+'><summary>Choose split & equipment</summary><label>Weekly plan<select id="gymPlan">'+opt('keep','Keep current schedule',true)+options+'</select></label><label>Equipment<select id="gymGear">'+Object.entries(gearName).map(([id,n])=>opt(id,n,id===equip(s))).join('')+'</select></label><p>Full body spreads practice across the week. Upper / lower alternates regions. Push / pull / legs separates movement patterns. Pick days you can repeat.</p><p>Changes apply to unlogged days. Dumbbells and bodyweight are included in Gym.</p><div class="actions"><button id="gymApply">Apply plan</button><button class="secondary" id="editSplit">Edit weekdays</button></div></details>';
+ const settings=selector(s,equip(s));
  const cards=list.map((x,i)=>{
  const previous=Object.keys(s.days).filter(k=>k<date&&s.days[k].lifts?.[x.id]?.some(l=>l.done)).sort().pop();
  const history=previous?s.days[previous].lifts[x.id].filter(l=>l.done).map(l=>[l.load,l.reps&&l.reps+(x.timed?'s':' reps')].filter(Boolean).join(' × ')||'✓').join(' · '):s.days[date]?.workoutLog?.[x.base];
  const swap=x.pool.filter(y=>!list.some(z=>z.id===y.id&&z.id!==x.id));
  const sets=x.logs.map((l,j)=>'<div class="setLine"><span>'+(j+1)+'</span><input aria-label="'+x.name+' set '+(j+1)+' load with unit" placeholder="'+(x.gear==='H'?'Bodyweight':'lb or kg')+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="load" maxlength="18" value="'+esc(l.load)+'"><input aria-label="'+x.name+' set '+(j+1)+(x.timed?' seconds':' reps')+'" inputmode="numeric" placeholder="'+(x.timed?'Sec':'Reps')+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="reps" maxlength="4" value="'+esc(l.reps)+'"><input type="checkbox" aria-label="Complete '+x.name+' set '+(j+1)+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="done" '+(l.done?'checked':'')+'></div>').join('');
- return '<article class="panel lift"><button class="secondary liftName" data-anatomy="'+x.id+'"><strong>'+x.name+'</strong><small>'+x.primary+' · Anatomy & form ↗</small></button><p>'+x.logs.length+' sets × '+x.range+' · Rest '+(x.range==='8–12'?'90–120':'60–90')+' sec</p>'+(history?'<small>Last log · '+esc(history)+'</small>':'')+'<label>Replace · '+x.group+'<select data-replace="'+x.base+'">'+swap.map(y=>opt(y.id,y.name,y.id===x.id)).join('')+'</select></label>'+sets+'<div class="actions">'+(x.logs.length<6?'<button class="secondary small" data-more="'+x.id+'">+ Set</button>':'')+(x.logs.length>1?'<button class="secondary small" data-less="'+x.id+'">− Set</button>':'')+'</div></article>'
+ return '<article class="panel lift"><button class="secondary liftName" data-anatomy="'+x.id+'"><strong>'+x.name+'</strong><small>'+x.primary+' · Movement & anatomy ↗</small></button><p>'+x.logs.length+' sets × '+x.range+' · Rest '+x.rest+'</p>'+progression(x,previous&&s.days[previous].lifts[x.id])+(history?'<small>Last log · '+esc(history)+'</small>':'')+'<label>Replace · '+x.group+'<select data-replace="'+x.base+'">'+swap.map(y=>opt(y.id,y.name,y.id===x.id)).join('')+'</select></label>'+sets+'<div class="actions">'+(x.logs.length<6?'<button class="secondary small" data-more="'+x.id+'">+ Set</button>':'')+(x.logs.length>1?'<button class="secondary small" data-less="'+x.id+'">− Set</button>':'')+'</div></article>'
  }).join('');
- return '<div class="gym"><div class="actions"><button class="secondary" id="gymPrev" aria-label="Previous week">‹</button><button class="secondary" id="backToday">Today</button><button class="secondary" id="gymNext" aria-label="Next week">›</button></div><div class="liftDays">'+calendar+'</div>'+settings+'<section class="panel"><div class="actions"><h2>'+esc(label)+'</h2><span>'+fmt(date,{month:'short',day:'numeric'})+' · '+gearName[gear]+'</span></div>'+(list.length?'<p id="setCount">'+done+' / '+logs.length+' sets complete</p><progress id="setProgress" max="'+logs.length+'" value="'+done+'"></progress><p>Warm up first. Use a load you control and stop before form breaks. If you’re new or under 18, learn with qualified supervision. Stop if anything hurts.</p>':(/off|rest|recover|descanso|repos/i.test(label)?'<p>Rest or take an easy walk. Select a training day above, or choose a weekly plan.</p>':'<p>Follow your scheduled activity. No lifting session is assigned.</p>'))+'</section><div class="liftGrid">'+cards+'</div><details><summary>Training research</summary><p>With comparable weekly volume, split and full-body routines produced similar average results. Swaps keep the pattern, but loads are specific to the exercise.</p><a href="https://pubmed.ncbi.nlm.nih.gov/38595233/">Split research</a> · <a href="https://acsm.org/resistance-training-guidelines-update-2026/">ACSM guidance for adults</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/41365694/">Youth training</a></details></div>'
+ return '<div class="gym"><div class="actions"><button class="secondary" id="gymPrev" aria-label="Previous week">‹</button><button class="secondary" id="backToday">Today</button><button class="secondary" id="gymNext" aria-label="Next week">›</button></div><div class="liftDays">'+calendar+'</div>'+(s.growth?'<details><summary>Compare splits & equipment</summary>'+settings+'</details>':settings)+'<section class="panel"><div class="actions"><h2>'+esc(label)+'</h2><span>'+fmt(date,{month:'short',day:'numeric'})+' · '+gearName[gear]+'</span></div>'+(list.length?'<p id="setCount">'+done+' / '+logs.length+' sets complete</p><progress id="setProgress" max="'+logs.length+'" value="'+done+'"></progress><p>Ramp up with lighter sets before your first heavy lift. Log working sets only. Finish most sets with 1–3 clean reps left. Once every set hits the top of its range with control, increase the load by the smallest available step. Use safeties and a spotter for bench. Stop for pain or loss of control.</p>':(/off|rest|recover|descanso|repos/i.test(label)?'<p>Rest or take an easy walk. Select a training day above, or choose a weekly plan.</p>':'<p>Follow your scheduled activity. No lifting session is assigned.</p>'))+'</section><div class="liftGrid">'+cards+'</div><details><summary>Training research</summary><p>With comparable weekly volume, split and full-body routines produced similar average results. Swaps keep the pattern, but loads are specific to the exercise.</p><a href="https://pubmed.ncbi.nlm.nih.gov/38595233/">Split research</a> · <a href="https://acsm.org/resistance-training-guidelines-update-2026/">ACSM guidance for adults</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/38970765/">Effort and growth</a></details></div>'
 }
 export function detail(id){
  const x=moves[id];
- return '<button id="closeLift" class="secondary" autofocus>Close</button><h2>'+x.name+'</h2><small>'+x.group+'</small>'+anatomy(x)+'<p><b style="color:#6ce2b5">Primary</b> · '+x.primary+'</p>'+(x.assist.length?'<p><b style="color:#f3bf78">Assists</b> · '+x.assist.join(', ')+'</p>':'')+'<h3>How to perform it</h3><p>'+x.cue+'</p><small>Muscle map is schematic. It does not measure activation.</small>'
+ return '<button id="closeLift" class="secondary" autofocus>Close</button><h2>'+x.name+'</h2><small>'+x.group+'</small>'+diagram(x)+'<h3>Execution</h3>'+cues(x)+'<h3>Muscle map</h3>'+anatomy(x)+'<p><b style="color:#6ce2b5">Primary</b> · '+x.primary+'</p>'+(x.assist.length?'<p><b style="color:#f3bf78">Assists</b> · '+x.assist.join(', ')+'</p>':'')+'<small>Muscle map is schematic. It does not measure activation.</small>'
 }
