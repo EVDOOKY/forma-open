@@ -1,4 +1,4 @@
-import {wholeDay} from './coach.js?v=44e9b77';
+import {wholeDay} from './coach.js?v=growth1';
 import {dayKey} from './core.js';
 export function shift(key,n){
  const x=new Date(key+'T12:00:00'); x.setDate(x.getDate()+n);return dayKey(x)
@@ -26,7 +26,7 @@ export function route(s,key){
  const items=(d.priorities||[]).slice(0,4);
  const offset=Math.floor(Date.parse(key)/86400000);
  const goalIndex=s.goals.map((_,i)=>((offset+i)%s.goals.length+s.goals.length)%s.goals.length).find(i=>[0,1,2].some(j=>!s.milestones?.[i+'-'+j])&&!s.events.some(x=>x.goal===s.goals[i]&&x.date>=key&&!s.milestones?.[i+'-'+x.step]))??-1;
- const plan=wholeDay({date:key,events:[...s.events,...pins],tasks:s.tasks,split:s.split,goals:s.goals,priorities:items,start:s.start,end:s.end,wantsFitness:s.blueprint?.wantsFitness??true,edits:goalIndex<0?{...edits,'priority:goalwork':{hidden:true}}:edits});
+ const plan=wholeDay({trainingMinutes:s.growth?(s.gear==='G'?75:s.gear==='D'?60:50):50,date:key,events:[...s.events,...pins],tasks:s.tasks,split:s.split,goals:s.goals,priorities:items,start:s.start,end:s.end,wantsFitness:s.blueprint?.wantsFitness??true,edits:goalIndex<0?{...edits,'priority:goalwork':{hidden:true}}:edits});
  for(const x of plan.blocks)if(x.title==='goalwork'&&goalIndex>=0){
   x.goal=s.goals[goalIndex];x.step=[0,1,2].find(j=>!s.milestones?.[goalIndex+'-'+j]);
   x.title=stepsFor(x.goal,s)[x.step];x.custom=true;
