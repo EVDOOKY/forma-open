@@ -1,10 +1,11 @@
-import {diagram,cues} from './form.js?v=growth1';
+import {cues} from './form.js?v=growth1';
 // Pattern, primary and secondary regions, working range, and exercise variants.
 // Equipment: H bodyweight, D dumbbells, G gym.
 const catalog=`
 Horizontal press|Chest|Front delts,Triceps|8–12
 D bench Dumbbell bench press|Plant your feet and keep shoulder blades against the pad. Lower the bells beside your chest, then press up without bouncing.
 G barbell Barbell bench press|Use a spotter and correctly set safeties. Keep wrists stacked over elbows. Lower to your chest under control and press up and slightly back.
+D incline Incline dumbbell press|Set the bench at a low incline. Keep shoulder blades against the pad. Lower the dumbbells beside your upper chest, then press up without clashing them.
 G chestpress Machine chest press|Set the handles around mid-chest. Keep your back on the pad and press forward, then return slowly.
 H pushup Incline push-up|Use a stable elevated surface. Keep a straight line from head to heels and bring your chest toward the edge. Push away evenly.
 H floor Standard push-up|Brace your trunk, lower your chest between your hands and press the floor away. Elevate your hands if your hips sag.
@@ -38,6 +39,7 @@ D curl Dumbbell curl|Keep elbows by your ribs. Turn palms upward as you curl and
 D hammer Hammer curl|Keep palms facing each other, wrists straight and upper arms still. Lift and lower under control.
 G cablecurl Cable curl|Stand facing a low pulley. Keep elbows at your sides and curl the handle toward your shoulders.
 Elbow extension|Triceps||10–15
+G vpress V-bar triceps pressdown|Set the pulley high. Keep elbows against your ribs and wrists straight. Push the V-bar down to your thighs, then bend your elbows without letting them drift forward.
 G rope Rope pressdown|Use a high pulley. Keep elbows next to your sides and extend your arms. Return without moving the shoulders.
 G bar Straight-bar pressdown|Grip a high cable bar overhand. Extend your elbows toward your thighs and return slowly.
 D kick Dumbbell kickback|Brace your torso and hold your upper arm by your side. Straighten the elbow without swinging, then bend it slowly.
@@ -55,12 +57,15 @@ G pullthrough Cable pull-through|Face away from a low rope attachment. Step forw
 H good Bodyweight good morning|Keep hands across your chest. Soften knees, push hips back with a neutral spine, then stand.
 H wall Wall hip hinge|Stand a short step in front of a wall facing away. Reach hips back to tap it without bending your spine, then stand.
 Single-leg squat|Quads|Glutes|8–12
+D bulgarian Dumbbell Bulgarian split squat|Rest your back foot on a low bench. Keep the front foot flat, descend under control and push through the front leg. Match reps on both sides.
+D walk Dumbbell walking lunge|Hold dumbbells at your sides. Step forward onto a flat foot. Lower the rear knee, drive through the lead leg and step through. Count reps per side.
 H lunge Reverse lunge|Step back and lower both knees in a comfortable range. Push through the front foot to return. Alternate sides.
 H split Static split squat|Take a stable split stance, lower straight down and push through the front foot. Repeat both sides.
 D dsplit Dumbbell split squat|Hold weights by your sides in a staggered stance. Lower with control while keeping the front heel down. Switch sides.
 Hip extension|Glutes|Hamstrings|10–15
 H bridge Glute bridge|Lie with feet flat. Press through your heels and lift hips until your torso lines up with your thighs. Avoid arching.
 H pausebridge Paused glute bridge|Lift your hips from the floor with feet planted. Hold the top for two breaths, then lower slowly.
+G hipbar Barbell hip thrust|Brace the bench against a fixed support. Pad the bar across the hip crease. Set your shoulder blades on the edge and drive through both feet. Stop when your torso and thighs align.
 G thrust Hip thrust machine|Position the pad across your hips as directed by the machine. Push through your feet, keeping your ribs down. Lower smoothly.
 Knee flexion|Hamstrings||10–15
 G seatedcurl Seated leg curl|Align knees with the pivot. Secure your thighs and curl your heels down and back. Return slowly.
@@ -103,17 +108,66 @@ function key(label){
 }
 const equip=s=>s.gear||(s.blueprint?.equipment==='home'?'H':'G');
 const fits=(x,gear)=>gear==='G'||x.gear==='H'||x.gear===gear;
+export const clips={
+ "bench": "dumbbell-bench-press",
+ "barbell": "barbell-bench-press",
+ "incline": "incline-dumbbell-bench-press",
+ "floor": "push-up",
+ "row": "tripod-dumbbell-row",
+ "bent": "bent-over-dumbbell-row",
+ "cable": "seated-cable-row",
+ "pad": "machine-row",
+ "pulldown": "lat-pull-down",
+ "neutral": "v-bar-pull-down",
+ "press": "seated-dumbbell-press",
+ "lateral": "dumbbell-lateral-raise",
+ "fly": "bent-over-dumbbell-reverse-fly",
+ "reverse": "machine-reverse-fly",
+ "curl": "alternating-standing-dumbbell-curl",
+ "hammer": "standing-hammer-curl",
+ "cablecurl": "cable-curl",
+ "vpress": "cable-tricep-extension-with-v-bar",
+ "kick": "tricep-kickback",
+ "squat": "dumbbell-goblet-squat",
+ "legpress": "leg-press",
+ "hack": "machine-hack-squat",
+ "hinge": "dumbbell-romanian-deadlift",
+ "bulgarian": "bulgarian-split-squat",
+ "walk": "dumbbell-walking-lunge",
+ "bridge": "bodyweight-glute-bridge",
+ "hipbar": "barbell-hip-thrust",
+ "seatedcurl": "seated-leg-curl",
+ "pronecurl": "leg-curl",
+ "calf": "bodyweight-standing-calf-raise",
+ "machinecalf": "standing-machine-calf-raise",
+ "deadbug": "dead-bug"
+};
+function video(x){
+ const slug=clips[x.id];
+ if(!slug)return '<p class="noFilm">Technique guide · No matching video for this variation.</p>';
+ const path='namnq/workout-free-videos@v2.2.0/media/video/'+slug+'.mp4';
+ const url='https://cdn.jsdelivr.net/gh/'+path;
+ const alt='https://raw.githubusercontent.com/'+path.replace('@','/');
+ return '<div class="film"><video id="repVideo" aria-label="'+x.name+' demonstration" muted loop controls playsinline preload="auto" src="'+url+'" data-alt="'+alt+'"></video><div class="actions"><button data-rate="0.5" aria-pressed="false">½ speed</button><button data-rate="1" aria-pressed="true">1×</button><button id="replayRep">Replay</button></div><small id="filmStatus" role="status"></small><small><a target="_blank" rel="noopener" href="'+alt+'">Open video</a> · <a target="_blank" rel="noopener" href="https://github.com/namnq/workout-free-videos">Workout Free Videos · CC0</a></small></div>'
+}
+const isolation=new Set(['lateral','latcable','seatedraise','curl','hammer','cablecurl','rope','bar','vpress','reverse','seatedcurl','pronecurl','machinecalf']);
+function target(x,j){
+ if(x.timed||x.primary==='Abs')return 'Hold form';
+ if(isolation.has(x.id))return j===x.logs.length-1?'0–1 left':'1–2 left';
+ return '1–2 left'
+}
+
 const growth={
- push:'barbell:4 chestpress:2 press:3 lateral:3 rope:3',
+ push:'barbell:4 incline:2 press:3 lateral:3 vpress:3',
  pull:'pulldown:4 row:3 fly:3 curl:3 hammer:2',
- legs:'hack:3 hinge:3 dsplit:2 seatedcurl:2 calf:3',
- upper:'barbell:4 row:3 pulldown:3 press:2 lateral:3 rope:2',
- upperB:'barbell:4 cable:3 neutral:3 lateral:3 hammer:2 rope:2',
- lower:'hack:4 hinge:3 lunge:2 seatedcurl:2 calf:3',
- lowerB:'legpress:3 thrust:3 pronecurl:3 split:2 calf:3 deadbug:2',
+ legs:'hack:3 hinge:3 bulgarian:2 seatedcurl:2 machinecalf:3',
+ upper:'barbell:4 row:3 pulldown:3 press:2 lateral:3 vpress:2',
+ upperB:'barbell:4 cable:3 neutral:3 lateral:3 hammer:2 vpress:2',
+ lower:'hack:4 hinge:3 bulgarian:2 seatedcurl:2 machinecalf:3',
+ lowerB:'legpress:3 hipbar:3 pronecurl:3 walk:2 machinecalf:3 deadbug:2',
  full:'barbell:3 squat:3 row:3 hinge:3 lateral:2',
- fullB:'legpress:3 bench:3 pulldown:3 thrust:2 seatedcurl:2 curl:2',
- fullC:'barbell:3 cable:3 hack:3 hinge:3 press:2 rope:2'
+ fullB:'legpress:3 bench:3 pulldown:3 hipbar:2 seatedcurl:2 curl:2',
+ fullC:'barbell:3 cable:3 hack:3 hinge:3 press:2 vpress:2'
 };
 const compound=['Horizontal press','Horizontal pull','Vertical pull','Overhead press','Squat','Hip hinge','Single-leg squat','Hip extension'];
 export function recommendation(s){
@@ -132,14 +186,14 @@ export function preview(name,gear){
 }
 function selector(s,gear){
  const best=recommendation(s),options=Object.keys(plans).map(n=>opt(n,n,n===best)).join('');
- return '<section class="panel program"><small class="eyebrow">Recommended split</small><h2>'+best+'</h2><p>'+(
- best===Object.keys(plans)[4]?'Two upper and two lower exposures with Thursday and Sunday off. In the gym, bench comes first Monday and Friday.':best===Object.keys(plans)[3]?'Train each region twice while keeping three days open for recovery.':'Full body keeps each major movement in the rotation across a short week.')+'</p><label>Compare schedules<select id="gymPlan">'+options+opt('keep','Keep current schedule',false)+'</select></label><label>Equipment<select id="gymGear">'+Object.entries(gearName).map(([id,n])=>opt(id,n,id===gear)).join('')+'</select></label><details><summary>Preview all seven days</summary><div id="weekPreview">'+preview(best,gear)+'</div></details><p>Apply to unlogged days. Gym includes free weights and machines.</p><div class="actions"><button id="gymApply">Apply plan</button><button class="secondary" id="editSplit">Edit weekdays</button></div></section>'
+ return '<section class="panel program"><small class="eyebrow">Bodybuilding · Recommended split</small><h2>'+best+'</h2><p>'+(
+ best===Object.keys(plans)[4]?'Two upper and two lower exposures with Thursday and Sunday off. In the gym, bench comes first Monday and Friday.':best===Object.keys(plans)[3]?'Train each region twice while keeping three days open for recovery.':'Full body keeps each major movement in the rotation across a short week.')+'</p><label>Compare schedules<select id="gymPlan">'+options+opt('keep','Keep current schedule',false)+'</select></label><label>Equipment<select id="gymGear">'+Object.entries(gearName).map(([id,n])=>opt(id,n,id===gear)).join('')+'</select></label><details><summary>Preview all seven days</summary><div id="weekPreview">'+preview(best,gear)+'</div></details><p>Apply to unlogged days. Gym includes free weights and machines.</p><div class="actions"><button id="gymApply">Apply bodybuilding plan</button><button class="secondary" id="editSplit">Edit weekdays</button></div></section>'
 }
 function progression(x,prior){
  if(!prior||x.timed)return '';
  const top=Number(x.range.split('–')[1]);
  const reached=prior.length>=x.logs.length&&prior.every(l=>l.done&&Number(l.reps)>=top);
- return '<p class="liftTarget">'+(reached?'Last session reached the top of the range. If technique was clean with reps left, use the smallest increase.':'Repeat your last clean load. Aim for one more rep within range before adding weight.')+'</p>'
+ return '<p class="liftTarget">'+(reached?'Top of range reached. If every rep was strict, add the smallest available increment and restart at the low end.':'Keep your last clean load. Beat the previous session by one strict rep across all sets.')+'</p>'
 }
 
 export function session(s,date){
@@ -147,7 +201,7 @@ export function session(s,date){
  const label=day.gymTitle||s.split[weekday]||'Recovery',gear=day.gymGear||equip(s);
  const db={...routines,pull:'row fly curl deadbug',upper:'bench row press lateral curl kick',upperB:'bent floorpress seatedraise proneT hammer lying',lowerB:'squat bridge stagger dsplit calf deadbug',fullB:'hinge press row lunge pushup',fullC:'squat bent bench stagger lateral deadbug'};
  const program=day.gymGrowth??(day.gymOrder?false:s.growth);
- const scheme=program&&gear==='G'&&growth[key(label)];
+ const scheme=gear==='G'&&growth[key(label)];
  const targets=scheme?Object.fromEntries(scheme.split(' ').map(t=>t.split(':'))):{};
  const bases=day.gymOrder||(scheme?Object.keys(targets):null)||((gear==='H'?home:gear==='D'?db:routines)[key(label)]||'').split(' ').filter(Boolean);
  const list=bases.map(base=>{
@@ -197,15 +251,16 @@ export function training(s,date,esc,fmt,shift){
  }).join('');
  const settings=selector(s,equip(s));
  const cards=list.map((x,i)=>{
- const previous=Object.keys(s.days).filter(k=>k<date&&s.days[k].lifts?.[x.id]?.some(l=>l.done)).sort().pop();
+ const historyDates=Object.keys(s.days).filter(k=>k<date&&s.days[k].lifts?.[x.id]?.some(l=>l.done)).sort();
+ const previous=historyDates.filter(k=>s.days[k].gymTitle===label).pop()||historyDates.at(-1);
  const history=previous?s.days[previous].lifts[x.id].filter(l=>l.done).map(l=>[l.load,l.reps&&l.reps+(x.timed?'s':' reps')].filter(Boolean).join(' × ')||'✓').join(' · '):s.days[date]?.workoutLog?.[x.base];
  const swap=x.pool.filter(y=>!list.some(z=>z.id===y.id&&z.id!==x.id));
- const sets=x.logs.map((l,j)=>'<div class="setLine"><span>'+(j+1)+'</span><input aria-label="'+x.name+' set '+(j+1)+' load with unit" placeholder="'+(x.gear==='H'?'Bodyweight':'lb or kg')+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="load" maxlength="18" value="'+esc(l.load)+'"><input aria-label="'+x.name+' set '+(j+1)+(x.timed?' seconds':' reps')+'" inputmode="numeric" placeholder="'+(x.timed?'Sec':'Reps')+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="reps" maxlength="4" value="'+esc(l.reps)+'"><input type="checkbox" aria-label="Complete '+x.name+' set '+(j+1)+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="done" '+(l.done?'checked':'')+'></div>').join('');
- return '<article class="panel lift"><button class="secondary liftName" data-anatomy="'+x.id+'"><strong>'+x.name+'</strong><small>'+x.primary+' · Movement & anatomy ↗</small></button><p>'+x.logs.length+' sets × '+x.range+' · Rest '+x.rest+'</p>'+progression(x,previous&&s.days[previous].lifts[x.id])+(history?'<small>Last log · '+esc(history)+'</small>':'')+'<label>Replace · '+x.group+'<select data-replace="'+x.base+'">'+swap.map(y=>opt(y.id,y.name,y.id===x.id)).join('')+'</select></label>'+sets+'<div class="actions">'+(x.logs.length<6?'<button class="secondary small" data-more="'+x.id+'">+ Set</button>':'')+(x.logs.length>1?'<button class="secondary small" data-less="'+x.id+'">− Set</button>':'')+'</div></article>'
+ const sets=x.logs.map((l,j)=>'<div class="setLine"><span>'+(j+1)+'</span><input aria-label="'+x.name+' set '+(j+1)+' load with unit" placeholder="'+(x.gear==='H'?'Bodyweight':'lb or kg')+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="load" maxlength="18" value="'+esc(l.load)+'"><input aria-label="'+x.name+' set '+(j+1)+(x.timed?' seconds':' reps')+'" inputmode="numeric" placeholder="'+(x.timed?'Sec':'Reps')+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="reps" maxlength="4" value="'+esc(l.reps)+'"><small class="effort">'+target(x,j)+'</small><input type="checkbox" aria-label="Complete '+x.name+' set '+(j+1)+'" data-lift="'+x.id+'" data-index="'+j+'" data-field="done" '+(l.done?'checked':'')+'></div>').join('');
+ return '<article class="panel lift"><button class="secondary liftName" data-anatomy="'+x.id+'"><strong>'+x.name+'</strong><small>'+x.primary+' · '+(clips[x.id]?'▶ Watch form':'Technique')+' & anatomy ↗</small></button><p>'+x.logs.length+' sets × '+x.range+' · Rest '+x.rest+'</p>'+progression(x,previous&&s.days[previous].gymTitle===label&&s.days[previous].lifts[x.id])+(history?'<small>Last log · '+esc(history)+'</small>':'')+'<label>Replace · '+x.group+'<select data-replace="'+x.base+'">'+swap.map(y=>opt(y.id,y.name+(clips[y.id]?' · Video':''),y.id===x.id)).join('')+'</select></label>'+sets+'<div class="actions">'+(x.logs.length<6?'<button class="secondary small" data-more="'+x.id+'">+ Set</button>':'')+(x.logs.length>1?'<button class="secondary small" data-less="'+x.id+'">− Set</button>':'')+'</div></article>'
  }).join('');
- return '<div class="gym"><div class="actions"><button class="secondary" id="gymPrev" aria-label="Previous week">‹</button><button class="secondary" id="backToday">Today</button><button class="secondary" id="gymNext" aria-label="Next week">›</button></div><div class="liftDays">'+calendar+'</div>'+(s.growth?'<details><summary>Compare splits & equipment</summary>'+settings+'</details>':settings)+'<section class="panel"><div class="actions"><h2>'+esc(label)+'</h2><span>'+fmt(date,{month:'short',day:'numeric'})+' · '+gearName[gear]+'</span></div>'+(list.length?'<p id="setCount">'+done+' / '+logs.length+' sets complete</p><progress id="setProgress" max="'+logs.length+'" value="'+done+'"></progress><p>Ramp up with lighter sets before your first heavy lift. Log working sets only. Finish most sets with 1–3 clean reps left. Once every set hits the top of its range with control, increase the load by the smallest available step. Use safeties and a spotter for bench. Stop for pain or loss of control.</p>':(/off|rest|recover|descanso|repos/i.test(label)?'<p>Rest or take an easy walk. Select a training day above, or choose a weekly plan.</p>':'<p>Follow your scheduled activity. No lifting session is assigned.</p>'))+'</section><div class="liftGrid">'+cards+'</div><details><summary>Training research</summary><p>With comparable weekly volume, split and full-body routines produced similar average results. Swaps keep the pattern, but loads are specific to the exercise.</p><a href="https://pubmed.ncbi.nlm.nih.gov/38595233/">Split research</a> · <a href="https://acsm.org/resistance-training-guidelines-update-2026/">ACSM guidance for adults</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/38970765/">Effort and growth</a></details></div>'
+ return '<div class="gym"><div class="actions"><button class="secondary" id="gymPrev" aria-label="Previous week">‹</button><button class="secondary" id="backToday">Today</button><button class="secondary" id="gymNext" aria-label="Next week">›</button></div><div class="liftDays">'+calendar+'</div>'+(s.growth?'<details><summary>Compare splits & equipment</summary>'+settings+'</details>':settings)+'<section class="panel"><div class="actions"><h2>'+esc(label)+'</h2><span>'+fmt(date,{month:'short',day:'numeric'})+' · '+gearName[gear]+'</span></div>'+(list.length?'<p id="setCount">'+done+' / '+logs.length+' sets complete</p><progress id="setProgress" max="'+logs.length+'" value="'+done+'"></progress><p>Ramp up with lighter sets before your first heavy lift. Log working sets only. “1–2 left” means you could do one or two more strict reps. On the final set of marked isolation lifts, stop with 0–1 left. No forced reps. Once every set hits the top of its range with control, increase the load by the smallest available step. Use safeties and a spotter for bench. Stop for pain or loss of control.</p>':(/off|rest|recover|descanso|repos/i.test(label)?'<p>Rest or take an easy walk. Select a training day above, or choose a weekly plan.</p>':'<p>Follow your scheduled activity. No lifting session is assigned.</p>'))+'</section><div class="liftGrid">'+cards+'</div><details><summary>Training research</summary><p>With comparable weekly volume, split and full-body routines produced similar average results. Swaps keep the pattern, but loads are specific to the exercise.</p><a href="https://pubmed.ncbi.nlm.nih.gov/38595233/">Split research</a> · <a href="https://acsm.org/resistance-training-guidelines-update-2026/">ACSM guidance for adults</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/38970765/">Effort and growth</a></details></div>'
 }
 export function detail(id){
  const x=moves[id];
- return '<button id="closeLift" class="secondary" autofocus>Close</button><h2>'+x.name+'</h2><small>'+x.group+'</small>'+diagram(x)+'<h3>Execution</h3>'+cues(x)+'<h3>Muscle map</h3>'+anatomy(x)+'<p><b style="color:#6ce2b5">Primary</b> · '+x.primary+'</p>'+(x.assist.length?'<p><b style="color:#f3bf78">Assists</b> · '+x.assist.join(', ')+'</p>':'')+'<small>Muscle map is schematic. It does not measure activation.</small>'
+ return '<button id="closeLift" class="secondary" autofocus>Close</button><h2>'+x.name+'</h2><small>'+x.group+'</small>'+video(x)+'<h3>Execution</h3>'+cues(x)+'<h3>Muscle map</h3>'+anatomy(x)+'<p><b style="color:#6ce2b5">Primary</b> · '+x.primary+'</p>'+(x.assist.length?'<p><b style="color:#f3bf78">Assists</b> · '+x.assist.join(', ')+'</p>':'')+'<small>Muscle map is schematic. It does not measure activation.</small>'
 }
