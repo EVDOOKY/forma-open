@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-class Element{constructor(id){Object.assign(this,{id,value:'',innerHTML:'',textContent:'',handlers:{},dataset:{}})}addEventListener(k,v){this.handlers[k]=v}showModal(){throw Error('forced modal')}close(){}click(){this.onclick?.()}setCustomValidity(){}reportValidity(){return true}querySelectorAll(){return []}}
+class Element{constructor(id){Object.assign(this,{id,value:'',innerHTML:'',textContent:'',handlers:{},dataset:{}})}addEventListener(k,v){this.handlers[k]=v}showModal(){throw Error('forced modal')}close(){}replaceChildren(){}click(){this.onclick?.()}setCustomValidity(){}reportValidity(){return true}querySelectorAll(){return []}}
 const nodes={},get=id=>nodes[id]??=new Element(id);
-globalThis.document={getElementById:get,documentElement:{dataset:{}},body:{dataset:{}},querySelector(){return null}};
-globalThis.location={origin:'https://localhost'};globalThis.window={};let saved;
-Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem(){},setItem(k,v){saved=JSON.parse(v)}}});
+globalThis.document={getElementById:get,documentElement:{dataset:{}},body:{dataset:{}},querySelectorAll(){return []},querySelector(){return null}};
+globalThis.location={origin:'https://localhost'};globalThis.window={scrollTo(){}};globalThis.setInterval=()=>{};let saved;
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem(){return JSON.stringify({welcomed:true})},setItem(k,v){saved=JSON.parse(v)}}});
 await import('../app.js');
 const screen=get('screen'),click=(id,dataset={})=>screen.handlers.click({target:{closest(){return {id,dataset}}}});
 assert.match(screen.innerHTML,/Timeline/);
@@ -11,13 +11,13 @@ get('idea').value='I want to learn guitar.';
 await click('suggest');assert.match(screen.innerHTML,/guitar/);await click('acceptIdea');assert.equal(saved.events.length,0);
 await click('',{book:'0'});assert.equal(saved.events.length,1);
 await click('',{tick:'fixed:'+saved.events[0].id});assert.ok(saved.milestones['0-0']);
-for(const view of ['today','goals','week','tasks','training','meals','settings']){get('nav').handlers.click({target:{dataset:{view}}});assert.ok(screen.innerHTML.length>0)}
-const nav=view=>get('nav').handlers.click({target:{dataset:{view}}});
+for(const view of ['today','goals','week','tasks','training','meals','settings']){get('nav').handlers.click({target:{closest(){return {dataset:{view}}}}});assert.ok(screen.innerHTML.length>0)}
+const nav=view=>get('nav').handlers.click({target:{closest(){return {dataset:{view}}}}});
 nav('week');get('idea').value='I work Fridays 9am–2pm.';await click('suggest');await click('acceptIdea');
 await click('',{pick:'2027-01-01'});assert.match(screen.innerHTML,/Commitments/);assert.match(screen.innerHTML,/Timeline/);assert.match(screen.innerHTML,/Toggle Work/);
 await click('',{tick:'fixed:'+saved.events.at(-1).id});assert.ok(saved.days['2027-01-01'].checks['fixed:'+saved.events.at(-1).id]);
 nav('meals');assert.equal(screen.innerHTML.match(/class="dishCover"/g).length,3);assert.equal(screen.innerHTML.match(/data-swapmeal/g).length,3);
-await click('',{kitchen:'Recipes'});assert.equal(screen.innerHTML.match(/data-read=/g).length,40);
+await click('',{kitchen:'Recipes'});assert.equal(screen.innerHTML.match(/data-read=/g).length,52);
 get('cook').showModal=()=>{};
 await click('',{read:'risotto'});assert.match(get('cook').innerHTML,/arborio rice/);
 get('cook').onchange({target:{id:'portions',value:'3'}});
@@ -38,10 +38,10 @@ get('planTab').click();assert.equal(get('onboarding').hidden,false);
 nav('meals');
 get('craving').value='spicy chicken under 20 min';
 await click('',{swapmeal:'2027-01-01:lunch'});
-assert.equal(saved.picks['2027-01-01:lunch'],'wrap');
-assert.match(screen.innerHTML,/Chili lemon chicken wrap/);
+assert.equal(saved.picks['2027-01-01:lunch'],'hotcrunch');
+assert.match(screen.innerHTML,/Hot honey chicken/);
 await click('',{kitchen:'Groceries'});
-assert.match(screen.innerHTML,/flour tortilla/);
+assert.match(screen.innerHTML,/chili flakes/);
 await click('',{kitchen:'Plan'});
 await click('undoMeal');
 assert.equal(saved.picks['2027-01-01:lunch'],undefined);
@@ -55,3 +55,18 @@ await click('saveNutrition');
 assert.match(screen.innerHTML,/Adult lifting reference/);
 await click('clearNutrition');
 assert.doesNotMatch(screen.innerHTML,/Adult lifting reference/);
+
+
+nav('today');
+assert.match(screen.innerHTML,/\d+:\d{2} (AM|PM)/);
+nav('training');
+get('gymPlan').value='PPL + Upper / Lower · 5 days';
+get('gymGear').value='G';
+await click('gymApply');
+await click('',{pick:'2027-01-04'});
+assert.match(screen.innerHTML,/Watch form/);
+assert.match(screen.innerHTML,/1–2 left/);
+get('liftDialog').showModal=()=>{};
+await click('',{anatomy:'barbell'});
+assert.match(get('liftDialog').innerHTML,/barbell-bench-press\.mp4/);
+assert.match(get('liftDialog').innerHTML,/½ speed/);

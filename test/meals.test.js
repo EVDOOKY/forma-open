@@ -4,7 +4,7 @@ import {menu,swap,allowed,dishes} from '../meals.js';
 const date='2027-01-01';
 test('a targeted swap keeps every other slot intact',()=>{
  const s={craving:'spicy chicken under 20 min'},before=menu(s,date),tomorrow=menu(s,'2027-01-02');
- const r=swap(s,date,'lunch');assert.equal(r.id,'wrap');
+ const r=swap(s,date,'lunch');assert.equal(r.id,'hotcrunch');
  assert.equal(menu(s,date).breakfast,before.breakfast);
  assert.equal(menu(s,date).dinner,before.dinner);
  assert.deepEqual(menu(s,'2027-01-02'),tomorrow);
@@ -18,7 +18,7 @@ test('rerolls exhaust new options first and honor exclusions',()=>{
  const t={},ids=new Set([menu(t,date).breakfast.id]);
  for(let n=0;n<5;n++)ids.add(swap(t,date,'breakfast').id);
  assert.equal(ids.size,6);
- assert.equal(dishes.length,40)
+ assert.equal(dishes.length,52)
 });
 test('favorites influence the next pick and time limits are respected',()=>{
  assert.equal(swap({likes:['pancakes']},date,'breakfast').id,'pancakes');
@@ -29,7 +29,7 @@ import {existsSync} from 'node:fs';
 test('the entire cookbook is measured, photographed and has ordered instructions',()=>{
  assert.equal(new Set(dishes.map(r=>r.id)).size,dishes.length);
  for(const r of dishes){
-  assert.ok(existsSync(new URL('../images/'+r.id+'.webp',import.meta.url)),r.name);
+  assert.ok(existsSync(new URL('../images/'+r.image+'.webp',import.meta.url)),r.name);
   assert.ok(r.steps.length>=3&&r.steps.every(x=>x.length>20),r.name);
   for(const m of r.measures){
    assert.ok(m.name&&m.amount>0,r.name);
@@ -44,3 +44,4 @@ test('weekly rotation, quick swaps and food restrictions',()=>{
  assert.ok(allowed({preferences:'no dairy, no soy'}).every(r=>!r.allergens.some(a=>['dairy','soy'].includes(a))));
  assert.ok(!swap({craving:'under 10 min'},date,'breakfast').rest)
 })
+

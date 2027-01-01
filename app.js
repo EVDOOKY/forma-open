@@ -1,5 +1,5 @@
 import {macros,measureData,totals,reference,logMeal} from './nutrition.js';
-import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=kitchen4';
+import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=film2';
 import {shift,stepsFor,route,opening} from './guide.js?v=growth1';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
 import {recipeLibrary,buildProfile,wholeDay,milestones,selectRecipes,menuForDay,sources} from './coach.js?v=44e9b77';
@@ -669,7 +669,7 @@ $('screen').addEventListener('click',async e=>{
   const slot=existing||opening(s,from,from===dayKey()?new Date().toTimeString().slice(0,5):'00:00');
   if(!slot)return status('No free 20 minutes this week. Try another date.');
   return change(()=>{
-   if(!existing)s.events.push({...slot,id:uid(),title:action,source:'goal',goal,step:j});
+   if(!existing||existing.kind!=='fixed')s.events.push({date:slot.date,start:slot.start,end:slot.end,id:uid(),title:action,source:'goal',goal,step:j});
    view='today';filter='all';date=slot.date;notice='On your timeline · '+clock(slot.start)+' · '+action;
   })
  }

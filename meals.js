@@ -162,7 +162,7 @@ export function swap(s,date,slot){
   const match=Math.min(4,tokens.filter(x=>text.includes(x)).length);
   const affinity=likes.map(id=>dishes.find(x=>x.id===id)).filter(Boolean).reduce((n,x)=>n+x.ingredients.filter(i=>r.ingredients.includes(i)).length,0);
   const personal=Math.min(6,prefs.filter(x=>text.includes(x)).length*2)+(protein&&macros(r)[1]>=25?3:0);
-  return (r.featured?10:0)+personal+(s.trainingMeals?Math.min(40,macros(r)[1]):0)+(/high protein/i.test(prompt)?Math.min(50,macros(r)[1]):0)+match*30+(likes.includes(r.id)?8:0)+Math.min(5,affinity)-Math.min(12,3*(skip[r.id]||0))-(r===other?80:0)-(history.includes(r.id)?200-history.indexOf(r.id):0)-r.time*(/fast|quick/.test(prompt)?.7:.04)
+  return (r.featured?10:0)+personal+(s.trainingMeals?Math.min(40,macros(r)[1]):0)+(/high protein/i.test(prompt)?Math.min(50,macros(r)[1]):0)+match*30+(likes.includes(r.id)?18:0)+Math.min(5,affinity)-Math.min(12,3*(skip[r.id]||0))-(r===other?80:0)-(history.includes(r.id)?200-history.indexOf(r.id):0)-r.time*(/fast|quick/.test(prompt)?.7:.04)
  };
  candidates.sort((a,b)=>score(b)-score(a));
  const next=candidates[0];
