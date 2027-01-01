@@ -1,9 +1,9 @@
 import {macros,measureData,totals,reference,logMeal} from './nutrition.js';
 import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=kitchen4';
-import {shift,stepsFor,route,opening} from './guide.js?v=weekly2';
+import {shift,stepsFor,route,opening} from './guide.js?v=growth1';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
 import {recipeLibrary,buildProfile,wholeDay,milestones,selectRecipes,menuForDay,sources} from './coach.js?v=44e9b77';
-import {training,plans,session,detail} from './training.js?v=lift1';
+import {training,plans,session,detail,preview} from './training.js?v=growth1';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hostedGoogleClientId=location.origin==='https://evdooky.github.io'?'561339873856-5h20pbaaj9u4dakpj843uhv01kni7mj4.apps.googleusercontent.com':'';
@@ -368,7 +368,7 @@ function editableLift(id){
  const d=day(),{list,label,gear,bases}=session(s,date);
  const x=list.find(x=>x.id===id);
  if(!x)return;
- d.gymTitle=label;d.gymGear=gear;d.gymOrder=bases;
+ d.gymGrowth??=d.gymOrder?false:!!s.growth;d.gymTitle=label;d.gymGear=gear;d.gymOrder=bases;
  return (d.lifts??={})[id]??=x.logs;
 }
 function logLift(el){
@@ -460,6 +460,10 @@ async function connectGoogle(){const clientId=hostedGoogleClientId||$('clientId'
 async function canvasRefresh(){if(!canvasToken)return;const origin=new URL(s.canvasOrigin).origin;async function all(path){let url=new URL(path,origin),out=[];for(let page=0;url&&page<20;page++){const r=await fetch(url,{headers:{Authorization:'Bearer '+canvasToken},redirect:'error'});if(!r.ok)throw Error('Canvas '+r.status);const j=await r.json();if(!Array.isArray(j))throw Error('Canvas response invalid');out.push(...j);const link=r.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/);url=link?new URL(link[1]):null;if(url&&url.origin!==origin)throw Error('Unsafe pagination origin')}return out}
  const courses=await all('/api/v1/courses?enrollment_state=active&per_page=100');const tasks=[];for(const course of courses.slice(0,30)){const a=await all('/api/v1/courses/'+encodeURIComponent(course.id)+'/assignments?include[]=submission&per_page=100');for(const x of a){if(!x.due_at||!x.published||x.submission?.submitted_at||['submitted','graded'].includes(x.submission?.workflow_state))continue;tasks.push({id:'c-'+course.id+'-'+x.id,title:course.name+': '+x.name,due:dayKey(new Date(x.due_at)),minutes:45,done:false,source:'canvas'})}}change(()=>{s.tasks=[...s.tasks.filter(x=>x.source!=='canvas'),...tasks.map(x=>({...x,done:s.tasks.find(y=>y.id===x.id)?.done||false}))];notice=t('Canvas assignments synced: ','Tareas sincronizadas: ','Devoirs synchronisés : ')+tasks.length})}
 $('screen').addEventListener('change',e=>{const el=e.target;
+ if(el.id==='gymPlan'||el.id==='gymGear'){
+  $('weekPreview').innerHTML=preview($('gymPlan').value,$('gymGear').value);
+  $('weekPreview').closest('details').open=true;return;
+ }
  if(el.dataset.replace){
   const base=el.dataset.replace;
   const x=session(s,date).list.find(x=>x.base===base);
@@ -488,10 +492,12 @@ $('screen').addEventListener('click',async e=>{
   return change(()=>{
    s.gear=gear;
    if(selected){
+    s.growth=true;
     s.split=Object.fromEntries(selected.map((x,i)=>[(i+1)%7,x||'Recovery']));
     s.blueprint={...s.blueprint,wantsFitness:true};
    }
-   notice='Training updated. Select any day to see your session.';
+   const missed=Array.from({length:7},(_,i)=>shift(dayKey(),i)).filter(k=>route(s,k).unplaced.some(b=>b.kind==='training'));
+   notice=missed.length?'No training window on '+missed.join(', ')+'. Adjust your schedule.':'Training updated. Select any day to see your session.';
   });
  }
  if(data.anatomy){
