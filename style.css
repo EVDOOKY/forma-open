@@ -266,3 +266,30 @@ main,.dashboard>*,.goalsgrid>*,.stack,.agenda,.slotInfo{min-width:0}
  #onboarding .row{display:flex;flex-wrap:wrap;gap:10px}
  #onboarding .row>*{flex:1 1 115px;min-width:0}
 }
+
+/* Training */
+.gym,.liftGrid{display:grid;gap:16px;min-width:0}
+.liftGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
+.liftDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.liftDays button{padding:14px 3px;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.liftDays small,.liftName small{display:block;margin-top:6px;opacity:.86}
+.liftDays button[aria-pressed=true]{background:var(--accent);color:#141c21}
+.gym .panel,.gym label,.gym input,.gym select{min-width:0;max-width:100%;box-sizing:border-box}
+.gym summary{cursor:pointer;font-weight:600}
+.gym progress{width:100%}
+.lift{display:grid;gap:12px}
+.lift p{margin:0}
+.liftName.secondary{display:block;width:100%;text-align:left;padding:12px 14px;background:var(--wash);color:inherit;white-space:normal}
+.liftName strong{font-size:18px}
+.liftName small{font-size:13px}
+.setLine{display:grid;grid-template-columns:24px minmax(0,1.4fr) minmax(0,1fr) 36px;gap:8px;align-items:center}
+.setLine input{margin:0;padding:10px;width:100%;font-size:16px}
+.setLine input[type=checkbox]{width:26px;height:26px;cursor:pointer}
+.setLine:has(:checked){opacity:.74}
+#liftDialog{max-width:min(92vw,490px);max-height:90dvh;overflow:auto;background:#121a21;color:#edf4f6;line-height:1.55}
+#liftDialog h2{margin:10px 0 0}
+#liftDialog p{color:#e1e9ed;margin:8px 0}
+#liftDialog small{color:#b7c6ce}
+#liftDialog button{color:#fff;background:#25323e}
+.muscleMap{display:block;margin:12px auto;width:100%;height:min(37vh,330px);border-radius:18px;background:#0c1319}
+@media(max-width:660px){.liftDays{grid-template-columns:repeat(4,minmax(0,1fr))}.liftDays button{padding:10px 2px}.liftDays small{font-size:10px}.gym .panel{padding:14px}}
