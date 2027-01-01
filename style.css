@@ -220,3 +220,49 @@ body[data-view=meals] #tasteOptions[hidden]{display:none}
 @media(max-width:820px){.nutritionTools{grid-template-columns:1fr}.nutrition{padding:14px}.macroStats{grid-template-columns:1fr 1fr}.nutritionTools details{padding:9px}}
 .portionLog{display:flex;align-items:center;gap:5px}
 .portionLog select{width:auto;padding:7px 5px;font-size:13px}
+
+/* Daily focus and reflection */
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.focusBar,.focusAction,.trend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.focusBar,.focusAction{margin-bottom:16px}
+.focusBar>div{flex:1 1 180px;min-width:0}
+.focusBar strong{font-size:clamp(26px,4vw,44px);font-variant-numeric:tabular-nums;letter-spacing:-.05em;color:var(--accent)}
+.focusAction select{width:auto}
+.trend{flex-wrap:nowrap;gap:6px;align-items:end;margin:20px 0}
+.trend>div{flex:1;text-align:center;display:grid;gap:6px;font-size:13px}
+.trend i{background:var(--accent);border-radius:6px 6px 2px 2px;min-height:2px}
+.trend small{color:var(--steel)}
+#previewPlan:not(:empty){border-left:2px solid var(--accent);padding:4px 16px;margin-block:16px}
+#previewPlan p{margin:6px 0}
+#onboarding h2{font-size:clamp(26px,4vw,36px);letter-spacing:-.04em;line-height:1.1}
+#onboarding textarea{line-height:1.55}
+#screen h2,.slotInfo,#previewPlan,.lead>div{overflow-wrap:anywhere;min-width:0}
+.slot.current{box-shadow:inset 3px 0 var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.slot.current time{color:var(--accent);font-weight:700}
+.dashboard{margin-top:16px}
+@media(prefers-reduced-motion:no-preference){
+ button:active{transform:scale(.97)}
+ .tick[aria-pressed=true]{animation:confirmTick .25s ease-out}
+ @keyframes confirmTick{50%{transform:scale(1.09)}}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:600px){
+ .focusAction>*{flex:1;min-height:44px}
+ input,textarea,select{font-size:16px}
+ .trend{gap:3px}
+ .quick,.tick{position:relative}
+ .tick:after{content:"";position:absolute;inset:-7px}
+}
+#quickGoal{display:grid;gap:12px}
+#quickGoal input,.goalsgrid article input:not([type=checkbox]){width:100%;min-width:0}
+main,.dashboard>*,.goalsgrid>*,.stack,.agenda,.slotInfo{min-width:0}
+.slot{scroll-margin-block:120px}
+@media(max-width:780px){
+ nav button{flex:none;min-height:44px}
+ nav{overscroll-behavior-inline:contain}
+ .dates{flex-wrap:wrap}
+ .dates label{min-width:0}
+ dialog{max-height:90dvh;overflow:auto}
+ #onboarding .row{display:flex;flex-wrap:wrap;gap:10px}
+ #onboarding .row>*{flex:1 1 115px;min-width:0}
+}
