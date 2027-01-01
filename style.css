@@ -106,3 +106,24 @@ progress::-moz-progress-bar{background:var(--accent)}
 :root[data-surface=linen] progress{background:#6352331a}
 :root[data-surface=linen] .glyph{color:#fff}
 :root[data-surface=linen] :is(.glyph.training,.glyph.priority,.glyph.recovery){color:var(--ink)}
+
+.kitchen{align-items:start}
+.taste,.flavors,.mealItem,.mealFeedback{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.taste{align-items:end}
+.taste label{min-width:142px;flex:1}
+.taste input{min-width:0;font-size:15px}
+.flavors button[aria-pressed=true],.heart[aria-pressed=true]{border-color:var(--accent);background:var(--wash)}
+.mealInfo{flex:1;display:flex;align-items:center;gap:12px;text-align:left;color:inherit;background:none;border:0;padding:0;font-weight:550;font-size:14px;min-width:0;overflow-wrap:anywhere}
+.mealInfo small{font-weight:400;margin-bottom:4px}
+.menuItem{flex-wrap:wrap;gap:7px}
+.menuItem .heart{font-size:20px;padding:4px 8px;border-radius:50%}
+.swap.secondary{font-size:12px;padding:9px 10px}
+.slotSwap{grid-column:3/-1;margin:-12px 0 8px}
+.slotSwap .swap.secondary{border:0;padding:4px 0;color:var(--accent);background:none}
+.mealFeedback{font-size:13px;margin-top:7px;justify-content:space-between}
+.mealRow+.mealRow{border-top:1px solid var(--line);margin-top:12px}
+.method{padding-bottom:6px}
+.kitchen small{color:var(--muted)}
+.kitchen .panel{container-type:inline-size}
+@container(max-width:425px){.menuItem .swap{margin-left:74px}.mealInfo{flex-basis:calc(100% - 52px)}}
+@media(max-width:960px){.kitchen{grid-template-columns:minmax(0,1fr)}}

@@ -25,3 +25,10 @@ for(const dataset of [{surface:'linen'},{theme:'iris'}]) get('lookOptions').hand
 assert.equal(saved.theme,'iris');assert.equal(saved.surface,'linen');assert.equal(document.documentElement.dataset.surface,'linen');
 assert.equal(JSON.stringify(saved.events),original);
 get('planTab').click();assert.equal(get('onboarding').hidden,false);
+nav('meals');
+get('craving').value='spicy chicken under 20 min';
+await click('',{swapmeal:'2027-01-01:lunch'});
+assert.equal(saved.picks['2027-01-01:lunch'],'wrap');
+assert.match(screen.innerHTML,/flour tortilla/);
+await click('undoMeal');
+assert.equal(saved.picks['2027-01-01:lunch'],undefined);
