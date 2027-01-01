@@ -12,6 +12,7 @@ export function quantity({amount,unit},count=1){
  const u=unit.replace(/s$/,'');
  return (whole||'')+fraction+(unit?' '+(unit==='leaves'?(n===1?'leaf':'leaves'):u+(n>1&&['cup','slice','clove','stalk','can'].includes(u)?'s':'')):'')
 }
+const servingIdeas={"hotcrunch": "chicken", "birriawrap": "burrito", "rose": "pesto", "steakfries": "potato", "miso": "salmon", "shawarma": "wrap", "greenmelt": "tuna", "chipotle": "shrimp", "berrytoast": "french", "brulee": "porridge", "steakegg": "tacos", "crispytofu": "noodles"};
 function dish(row){
  const [id,name,time,flags,flavor,list,...steps]=row.split('|');
  const measures=list.split(',').map(parseMeasure);
@@ -21,16 +22,29 @@ function dish(row){
  if(/sourdough|flour|spaghetti|oats|granola|waffle|bagel|fusilli|bun|flatbread|ramen|breadcrumbs|soy sauce|oat milk/.test(list))allergens.push('gluten','wheat');
  if(/eggs?|mayonnaise|waffles/.test(list))allergens.push('egg');
  if(/tahini|sesame/.test(list))allergens.push('sesame');
- if(/salmon|tuna/.test(list))allergens.push('fish');
+ if(/salmon|tuna/.test(list))allergens.push('fish','seafood');
  if(/shrimp/.test(list))allergens.push('shellfish','seafood');
- if(/pesto/.test(list))allergens.push('nuts');
+ if(/pesto/.test(list))allergens.push('nuts','dairy');
  const rest={oats:'6 hr chill',chia:'4 hr chill'}[id];
- return {id,name,time:+time,rest,flavor,measures,ingredients,steps,allergens,
+ return {id,name,featured:!!servingIdeas[id],image:servingIdeas[id]||id,time:+time,rest,flavor,measures,ingredients,steps,allergens,
   type:flags.includes('B')?'Breakfast':'Lunch or dinner',
   tags:flags.includes('V')?['vegetarian','vegan']:flags.includes('v')?['vegetarian']:[],
   url:recipeLibrary.find(x=>x.id===id)?.url}
 }
 export const dishes=[
+ "hotcrunch|Hot honey chicken & crispy garlic rice|18||spicy sweet crispy sticky chicken bowl|5 oz cooked chicken,1.25 cup cooked rice,2 tsp honey,0.5 tsp chili flakes,1 clove garlic,0.5 lime,2 tsp olive oil,0.5 cup cabbage,0.25 avocado|Shred the cabbage. Toss with half the lime juice and squeeze it lightly until glossy. Slice the avocado.|Press the rice into a thin layer in a wide nonstick skillet with half the oil. Cook over medium-high heat without stirring until the underside is golden, 5–7 minutes. Lift it out in crisp sections.|Tear the chicken into bite-size pieces. Brown the edges in the remaining oil. Lower the heat and stir in minced garlic and chili flakes for 20 seconds.|Add honey, the rest of the lime juice and a spoonful of water. Toss until the chicken is hot throughout and the glaze clings. Pile over the rice with slaw and avocado.",
+ "birriawrap|Chipotle steak & cheddar crunch burrito|15|D|smoky spicy Mexican crispy beef|4 oz cooked steak,1 flour tortilla,0.5 cup cooked rice,1 slice cheddar,2 tbsp Greek yogurt,0.25 tsp chipotle powder,0.5 lime,2 tbsp salsa,1 tsp olive oil|Mix yogurt, chipotle and a squeeze of lime. Drain the salsa so the tortilla stays crisp.|Slice the steak thinly across the grain. Warm the rice with a splash of water, then toss in the steak just until hot. Finish with the remaining lime.|Warm a large tortilla in a dry skillet until flexible. Layer cheddar, rice, steak and salsa down the center. Fold the sides inward and roll tightly.|Brush with oil and toast seam-side down over medium heat for 2 minutes per side. Cut diagonally and dip in the chipotle sauce.",
+ "rose|Spicy chicken & garlic rosé fusilli|23|D|Italian creamy spicy pasta tomato|3 oz fusilli,4 oz cooked chicken,0.5 cup crushed tomatoes,2 cloves garlic,0.5 tsp chili flakes,2 tsp butter,3 tbsp Parmesan,2 tbsp Greek yogurt|Boil the fusilli until just shy of tender. Save a mug of pasta water before draining.|Meanwhile, melt butter over medium-low heat. Add sliced garlic and chili flakes. When the garlic starts to turn gold, stir in the tomatoes. Simmer until a spoon leaves a trail, about 5 minutes.|Fold in sliced chicken, pasta and a splash of pasta water. Toss until hot and glossy, about 2 minutes.|Take the pan off the heat. Stir a spoonful of warm sauce into the yogurt, then fold it back into the pasta with Parmesan. Loosen with pasta water as needed.",
+ "steakfries|Garlic butter steak & smashed potatoes|28|D|crispy beef steakhouse potato|5 oz cooked steak,2 potatoes,2 cloves garlic,2 tsp butter,1 tsp olive oil,3 tbsp Greek yogurt,0.5 lemon,1 tbsp parsley,0.25 tsp pepper|Cut potatoes into small even chunks. Cover with water, bring to a boil and cook until easily pierced, 10–14 minutes. Drain and let the steam escape.|Mix yogurt with chopped parsley, lemon zest and a squeeze of juice. Lightly crush each potato chunk with the base of a glass.|Heat oil in a wide skillet. Brown potatoes in a single layer, about 4 minutes per side. Transfer to a plate.|Lower the heat. Melt butter with minced garlic and pepper until fragrant. Toss in thinly sliced steak to warm through. Pour the pan butter over the potatoes and serve with lemon yogurt.",
+ "miso|Sticky miso salmon & sesame rice|15||sweet savory Japanese fish bowl|5 oz cooked salmon,1 cup cooked rice,1 tbsp miso,2 tsp honey,0.5 lime,0.5 cucumber,1 tsp sesame seeds,1 tsp ginger|Shave cucumber into ribbons. Toss with half the lime juice and let it sit while you make the glaze.|Whisk miso, honey, grated ginger, the remaining lime juice and a spoonful of water until smooth.|Toast sesame seeds in a dry skillet until fragrant and set aside. Pour in the glaze and simmer gently until it coats the spoon.|Break salmon into large flakes and fold through the glaze until hot. Spoon over warm rice with the cucumber and toasted sesame.",
+ "shawarma|Crispy chicken shawarma flatbread|20|D|garlic Mediterranean smoky wrap|5 oz cooked chicken,1 flatbread,0.5 tsp cumin,0.5 tsp smoked paprika,1 clove garlic,0.5 lemon,0.25 cup Greek yogurt,0.25 cucumber,0.25 onion,1 tsp olive oil|Slice onion into fine half-moons and squeeze half the lemon over them. Rub together briefly to soften.|Grate the cucumber and squeeze out the liquid. Stir it into yogurt with grated garlic and the remaining lemon juice.|Heat the oil in a skillet. Toss shredded chicken with cumin and paprika, then press against the pan until the edges crisp and the center is hot.|Warm flatbread in the same pan. Spread with cucumber sauce, add chicken and drained onions, then fold while warm.",
+ "greenmelt|Pesto chicken & mozzarella melt|14|D|Italian cheesy sandwich crispy|2 slices sourdough,4 oz cooked chicken,1 tbsp basil pesto,2 oz mozzarella,0.25 cup cherry tomatoes,1 tsp butter|Halve the tomatoes and blot the cut sides. Shred the chicken and mix with pesto.|Butter the bread on the outside. Layer half the cheese inside, then chicken, tomatoes and the rest of the cheese.|Cook covered in a skillet over medium-low heat until golden underneath, about 4 minutes. Flip with a wide spatula.|Uncover and toast until the cheese stretches and the filling is hot. Rest for a minute before slicing so the filling stays put.",
+ "chipotle|Charred corn & chipotle chicken tacos|18|D|smoky Mexican spicy lime crema|3 corn tortillas,5 oz cooked chicken,0.5 cup corn,0.25 tsp chipotle powder,0.5 lime,3 tbsp Greek yogurt,0.25 avocado,1 tsp olive oil|Pat the corn dry and sear it in a hot skillet until the kernels blister. Transfer to a bowl with diced avocado and half the lime juice.|Mix yogurt with the remaining lime and half the chipotle. Thin with water until it drizzles.|Shred the chicken and crisp it in the oil with the remaining chipotle until hot. Set aside.|Warm tortillas one at a time in the same pan until pliable. Divide the chicken between them, spoon over the corn and finish with crema.",
+ "berrytoast|Strawberry cheesecake French toast|18|BvD|sweet creamy cinnamon vanilla|2 slices sourdough,2 eggs,0.25 cup milk,0.5 tsp vanilla,0.25 tsp cinnamon,1 cup strawberries,0.75 cup Greek yogurt,1 tbsp cream cheese,2 tsp maple syrup,1 tsp butter|Slice the berries and toss with half the maple syrup. Beat softened cream cheese with yogurt until smooth.|Whisk eggs, milk, vanilla and cinnamon in a shallow dish. Dip thick slices of bread on both sides until soaked but still sturdy.|Melt butter over medium-low heat. Cook bread until golden on both sides and the centers are fully cooked, about 4 minutes per side.|Spread the cheesecake cream between the slices. Spoon over berries, their juices and the remaining maple syrup.",
+ "brulee|Caramelized banana & cinnamon crunch oats|14|BvD|sweet maple creamy breakfast|0.75 cup rolled oats,1 cup milk,1 banana,0.75 cup Greek yogurt,1 tsp butter,0.5 tsp cinnamon,1 tsp maple syrup,2 tbsp pumpkin seeds|Toast the seeds in a dry skillet until they start to pop. Set aside.|Simmer oats with milk and half the cinnamon over low heat, stirring until thick and creamy, 5–7 minutes.|Halve the banana lengthwise. Melt butter in the skillet and cook banana cut-side down until deeply golden. Add maple syrup and the remaining cinnamon off the heat.|Spoon yogurt over the warm oats. Lay the banana on top and scrape the maple butter over it. Add toasted seeds just before eating.",
+ "steakegg|Steak, egg & avocado breakfast tacos|15|BD|savory spicy Mexican beef breakfast|3 corn tortillas,3 oz cooked steak,2 eggs,0.25 avocado,2 tbsp salsa,1 tsp butter,0.5 lime|Mash avocado with a squeeze of lime. Warm tortillas in a dry pan and stack them under a clean towel.|Slice steak across the grain into thin strips. Warm in the skillet with a spoonful of salsa until hot. Transfer to a plate.|Lower the heat, melt butter and add beaten eggs. Sweep them slowly from the edges toward the middle until fully set.|Spread each tortilla with avocado. Divide eggs and steak between them, then finish with the remaining salsa and lime.",
+ "crispytofu|Crispy tofu & chili sesame noodles|24|V|spicy vegan garlic Asian crispy|7 oz firm tofu,3 oz rice noodles,1 tbsp cornstarch,1 tbsp sesame oil,1 tbsp soy sauce,2 cloves garlic,0.5 tsp chili flakes,0.5 lime,1 tsp sesame seeds|Press tofu dry with a clean towel. Tear into small chunks and toss with cornstarch. Prepare noodles according to the package and drain.|Heat most of the sesame oil over medium heat in a nonstick skillet. Brown tofu on several sides, 8–10 minutes. Remove to a plate.|Lower heat and cook minced garlic, sesame seeds and chili flakes in the remaining oil for 30 seconds. Add soy sauce and a splash of water.|Toss noodles in the sauce until slick. Squeeze lime over them and add the crisp tofu at the very end.",
+
  "oats|Apple & berry overnight oats|5|BvD|sweet creamy|0.5 cup rolled oats,0.5 cup milk,0.25 cup plain yogurt,0.5 apple,0.5 cup berries,0.25 tsp cinnamon|Stir oats, milk, yogurt and cinnamon in a jar, scraping the bottom to break up dry pockets.|Grate in the apple. Cover and refrigerate for at least 6 hours.|Loosen with a splash of milk if needed. Crush half the berries into a sauce and spoon the rest over the top.",
  "chicken|Golden chicken & rice|20||savory protein|4 oz cooked chicken,1 cup cooked rice,0.5 cup peas,1 carrot,1 clove garlic,1 tsp olive oil,0.5 tsp smoked paprika,0.5 lemon|Dice the carrot finely. Sauté in oil over medium heat for 5 minutes until tender at the edges.|Stir in minced garlic and paprika for 30 seconds. Add shredded chicken, rice, peas and 2 tbsp water.|Cover and cook for 5–7 minutes, stirring occasionally, until the center reaches 165°F. Squeeze lemon over the pan.",
  "lentil|Lentil confetti salad|12|V|fresh tangy|0.75 cup cooked lentils,0.5 cup cooked brown rice,0.5 cup tomatoes,0.25 onion,1 stalk celery,2 tbsp olives,1 tbsp olive oil,0.5 lemon|Drain the lentils. Finely dice the tomatoes, onion, celery and olives.|Whisk lemon juice and oil in a bowl. Let the onion sit in the dressing for 5 minutes to soften its bite.|Fold in chilled rice, lentils and the remaining vegetables. Toss until the grains look glossy.",
@@ -79,6 +93,7 @@ export function allowed(s){
  const avoid=(s.avoid||'').toLowerCase().split(/[,;\n]/).map(x=>x.trim()).filter(Boolean);
  for(const m of p.matchAll(/\b(?:no|without|avoid|hate|allergic to)\s+([a-z]+)/g))avoid.push(m[1]);
  if(/dairy.free|lactose|vegan|no dairy|dairy allergy/.test(p))avoid.push('yogurt','dairy');
+ if(/gluten.free|celiac/.test(p))avoid.push('gluten');
  if(/soy.free/.test(p))avoid.push('soy','tofu');
  if(/egg.free/.test(p))avoid.push('egg');
  if(/gluten.free|no gluten|celiac|wheat/.test(p))avoid.push('sourdough','flour','spaghetti','oats','granola');
@@ -93,6 +108,11 @@ export function allowed(s){
  })
 }
 export const slots=['breakfast','lunch','dinner'];
+const sides=new Set(['soup','greek','hummus','lentil']);
+function mains(pool){
+ const full=pool.filter(r=>!sides.has(r.id));
+ return full.length?full:pool;
+}
 const fits=(r,slot)=>(slot==='breakfast')===(r.type==='Breakfast');
 export function menu(s,date,pool=allowed(s)){
  const day=Math.floor(Date.parse(date+'T00:00:00Z')/86400000),out={};
@@ -102,15 +122,25 @@ export function menu(s,date,pool=allowed(s)){
   if(logged?.id&&dishes.some(r=>r.id===logged.id)){out[slot]=dishes.find(r=>r.id===logged.id);continue}
   const id=s.picks?.[date+':'+slot];
   const pinned=choices.find(r=>r.id===id);
+  choices=mains(choices);
   if(s.trainingMeals){
    const ranked=rankTraining(choices,reference(s.nutrition));
    const best=ranked.filter(r=>macros(r)[1]>=25);
-   choices=(best.length>=2?best:ranked).slice(0,slot==='breakfast'?4:7);
-   if(slot==='dinner'&&choices.length>1)choices=choices.filter(r=>r!==out.lunch);
+   choices=best.length>=2?best:ranked;
+
   }
-  const index=slot==='breakfast'?day:day*2+(slot==='dinner'?1:0);
+  const specials=choices.filter(r=>r.featured),regular=choices.filter(r=>!r.featured);
+  const rotation=[];
+  while(specials.length||regular.length){
+   if(specials.length)rotation.push(specials.shift());
+   if(regular.length)rotation.push(regular.shift());
+  }
+  choices=rotation;
+  if(!choices.length){out[slot]=pinned;continue}
+  const index=slot==='breakfast'?day:day*2+(slot===(day%2?'lunch':'dinner')?1:0);
   const offset=((index%choices.length)+choices.length)%choices.length;
-  out[slot]=pinned||choices[offset]
+  const other=slot==='dinner'?out.lunch:slot==='lunch'?choices.find(r=>r.id===s.picks?.[date+':dinner']):null;
+  out[slot]=pinned||(choices[offset]===other&&choices.length>1?choices[(offset+1)%choices.length]:choices[offset])
  }
  return out
 }
@@ -119,7 +149,9 @@ export function swap(s,date,slot){
  const pool=allowed(s),current=menu(s,date,pool),key=date+':'+slot,old=current[slot];
  const other=slot==='dinner'?current.lunch:current.dinner;
  const prompt=(s.craving||'').toLowerCase(),limit=prompt.match(/(\d+)\s*(?:m|min|minutes?)\b/);
- const candidates=pool.filter(r=>fits(r,slot)&&r!==old&&(!limit||(!r.rest&&r.time<=+limit[1])));
+ let candidates=pool.filter(r=>fits(r,slot)&&r!==old&&(!limit||(!r.rest&&r.time<=+limit[1])));
+ candidates=mains(candidates);
+ if(candidates.some(r=>r!==other))candidates=candidates.filter(r=>r!==other);
  if(!candidates.length)return null;
  const history=s.recent?.[key]||[],likes=s.likes||[],skip=s.skips||{};
  const profile=[s.preferences,s.brief,...(s.goals||[])].join(' ').toLowerCase();
@@ -130,7 +162,7 @@ export function swap(s,date,slot){
   const match=Math.min(4,tokens.filter(x=>text.includes(x)).length);
   const affinity=likes.map(id=>dishes.find(x=>x.id===id)).filter(Boolean).reduce((n,x)=>n+x.ingredients.filter(i=>r.ingredients.includes(i)).length,0);
   const personal=Math.min(6,prefs.filter(x=>text.includes(x)).length*2)+(protein&&macros(r)[1]>=25?3:0);
-  return personal+(s.trainingMeals?Math.min(40,macros(r)[1]):0)+(/high protein/i.test(prompt)?Math.min(50,macros(r)[1]):0)+match*30+(likes.includes(r.id)?8:0)+Math.min(5,affinity)-Math.min(12,3*(skip[r.id]||0))-(r===other?80:0)-(history.includes(r.id)?200-history.indexOf(r.id):0)-r.time*(/fast|quick/.test(prompt)?.7:.04)
+  return (r.featured?10:0)+personal+(s.trainingMeals?Math.min(40,macros(r)[1]):0)+(/high protein/i.test(prompt)?Math.min(50,macros(r)[1]):0)+match*30+(likes.includes(r.id)?8:0)+Math.min(5,affinity)-Math.min(12,3*(skip[r.id]||0))-(r===other?80:0)-(history.includes(r.id)?200-history.indexOf(r.id):0)-r.time*(/fast|quick/.test(prompt)?.7:.04)
  };
  candidates.sort((a,b)=>score(b)-score(a));
  const next=candidates[0];
