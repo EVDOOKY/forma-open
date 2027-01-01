@@ -3,7 +3,9 @@ import {dayKey} from './core.js';
 export function shift(key,n){
  const x=new Date(key+'T12:00:00'); x.setDate(x.getDate()+n);return dayKey(x)
 }
-export function stepsFor(goal){
+export function stepsFor(goal,state){
+ const custom=state?.customSteps?.[goal];
+ if(Array.isArray(custom)&&custom.length===3&&custom.every(x=>typeof x==='string'&&x.trim()))return custom;
  const groups=[
  [/bench|press de banca/i,['Log a comfortable press with a spotter','Compare two sessions for steady technique','Review your next step with a coach']],
  [/grade|exam|class|school|study|college|clase|étud/i,['Pick your hardest topic and test recall','Redo the questions you missed','Check your next deadline and grade']],
@@ -27,7 +29,7 @@ export function route(s,key){
  const plan=wholeDay({date:key,events:[...s.events,...pins],tasks:s.tasks,split:s.split,goals:s.goals,priorities:items,start:s.start,end:s.end,wantsFitness:s.blueprint?.wantsFitness??true,edits:goalIndex<0?{...edits,'priority:goalwork':{hidden:true}}:edits});
  for(const x of plan.blocks)if(x.title==='goalwork'&&goalIndex>=0){
   x.goal=s.goals[goalIndex];x.step=[0,1,2].find(j=>!s.milestones?.[goalIndex+'-'+j]);
-  x.title=stepsFor(x.goal)[x.step];x.custom=true;
+  x.title=stepsFor(x.goal,s)[x.step];x.custom=true;
  }
  const rows=[...fixed,...pins,...plan.blocks].sort((a,b)=>a.start.localeCompare(b.start));
  return {rows,unplaced:plan.unplaced,done:rows.filter(x=>d.checks?.[x.key]||d.checks?.[x.start+'|'+x.title]).length};
@@ -40,3 +42,4 @@ export function opening(s,from,earliestTime){
  }
  return findSlot({from,through,dayStart:s.start,dayEnd:s.end,earliestTime,busy,durationMinutes:20,bufferMinutes:5})
 }
+
