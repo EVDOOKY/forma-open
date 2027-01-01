@@ -1,4 +1,4 @@
-import {wholeDay} from './coach.js';
+import {wholeDay} from './coach.js?v=44e9b77';
 import {dayKey} from './core.js';
 export function shift(key,n){
  const x=new Date(key+'T12:00:00'); x.setDate(x.getDate()+n);return dayKey(x)

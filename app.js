@@ -1,6 +1,6 @@
-import {shift,stepsFor,route,opening} from './guide.js';
+import {shift,stepsFor,route,opening} from './guide.js?v=44e9b77';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
-import {buildProfile,workoutFor,wholeDay,milestones,selectRecipes,menuForDay,availableExercises,sources} from './coach.js';
+import {buildProfile,workoutFor,wholeDay,milestones,selectRecipes,menuForDay,availableExercises,sources} from './coach.js?v=44e9b77';
 import {paintMovements} from './movement.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
