@@ -198,11 +198,12 @@ function timeline(){
  const meals=foodNames(date);
  const {rows,done,unplaced}=route(s,date),d=day(),now=new Date().toTimeString().slice(0,5),today=date===dayKey(),pct=rows.length?Math.round(done*100/rows.length):0;
  const next=rows.find(b=>!doneFor(b,d)&&(!today||b.end>now));
+ if(!['all','open'].includes(filter)&&!rows.some(b=>b.kind===filter))filter='all';
  const shown=rows.filter(b=>filter==='all'||filter==='open'&&!doneFor(b,d)||b.kind===filter);
  const title=b=>b.kind==='meal'&&!b.custom?esc(words()[b.title]+' · '+meals[b.title]):b.title==='goalwork'&&s.goals.length?esc(nextStep(0).action):b.kind==='fixed'||b.id||b.custom?esc(b.title):blockTitle(b);
  const lead=next?title(next):done===rows.length?'Day complete':'Time to wrap up';
  const hero='<div class="lead"><div class="ring" style="--angle:'+pct*3.6+'deg"><strong>'+pct+'%</strong></div><div><span class="eyebrow">'+(next?(today&&next.start<=now?'Now':'Up next')+' · '+clock(next.start):fmt(date,{weekday:'long'}))+'</span><h2>'+lead+'</h2><p>'+done+' of '+rows.length+' complete'+(next?.goal?' · '+esc(next.goal):'')+'</p></div>'+(next?'<button class="quick" data-tick="'+esc(next.key)+'" aria-label="Complete next block">✓</button>':'')+'</div>';
- const nav='<div class="actions dates">'+button('prev','‹',true)+label('','selectDate','date',date)+button('next','›',true)+button('backToday',words().today,true)+'</div>';
+ const nav='<div class="actions dates">'+button('prev','‹',true).replace('<button','<button aria-label="Previous day"')+label('','selectDate','date',date,'aria-label="Schedule date" min="1000-01-01" max="9999-12-20"')+button('next','›',true).replace('<button','<button aria-label="Next day"')+button('backToday',words().today,true)+'</div>';
  const line=b=>{const on=doneFor(b,d),over=rows.some(x=>x!==b&&b.start<x.end&&b.end>x.start);
  return '<div class="slot '+(on?'checked ':'')+(next===b?'current':'')+'"><time>'+clock(b.start)+'</time><span class="glyph '+esc(b.kind)+'">'+((b.kind==='meal'&&!b.custom&&photo(meals[b.title],'dishIcon'))||kinds[b.kind])+'</span><button class="slotInfo" data-edit="'+esc(b.key)+'"><strong>'+title(b)+'</strong><small>'+clock(b.end)+' · '+esc(category(b.kind))+(over?' · Overlap':'')+'</small></button><button aria-label="Toggle '+esc(b.title)+'" aria-pressed="'+on+'" class="tick" data-tick="'+esc(b.key)+'">'+(on?'✓':'')+'</button>'+(b.kind==='meal'&&!b.custom&&!on?'<div class="slotSwap">'+swapButton(date,b.title)+(feedback===date+':'+b.title?mealFeedback():'')+'</div>':'')+'</div>'};
  const select='<select id="filter" aria-label="Filter timeline">'+['all','open',...new Set(rows.map(x=>x.kind))].map(k=>'<option value="'+esc(k)+'" '+(filter===k?'selected':'')+'>'+({all:'All blocks',open:'Remaining'}[k]||esc(category(k)))+'</option>').join('')+'</select>';
@@ -213,7 +214,7 @@ function timeline(){
  const focus=panel(t('Your next step','Siguiente paso','Prochaine étape'),'<p>'+insight+'</p>'+go(due?'tasks':'goals',due?'Assignments':'Goals')+fold('Today’s priorities','<textarea id="dailyPriorities" rows="3" placeholder="One per line, up to four">'+esc(d.priorities.join('\n'))+'</textarea>'+button('generate','Update day'))+log);
  const wins=rows.filter(b=>['priority','study','training'].includes(b.kind)||b.goal).slice(0,3);
  const focusAction=today&&next&&!s.timer?'<div class="focusAction"><select aria-label="Focus duration" id="focusLength"><option value="10">10 min</option><option selected value="25">25 min</option><option value="50">50 min</option></select><button id="startFocus" data-title="'+esc(displayName(next))+'">Start focus</button></div>':'';
- return hero+focusAction+undoControl()+(today?'<div class="actions">'+button('rescueDay','Replan my day',true)+(wins.length?fold('Today’s wins · '+wins.filter(b=>doneFor(b,d)).length+'/'+wins.length,wins.map(b=>'<p>'+(doneFor(b,d)?'✓ ':'')+esc(displayName(b))+'</p>').join('')):'')+'</div>':'')+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+weeklyReview()+composer():composer()+focus+weeklyReview())+'</div></div>'
+ return hero+focusAction+undoControl()+(today?'<div class="actions">'+(next?button('jumpNext','Show next block',true):'')+button('rescueDay','Replan my day',true)+(wins.length?fold('Today’s wins · '+wins.filter(b=>doneFor(b,d)).length+'/'+wins.length,wins.map(b=>'<p>'+(doneFor(b,d)?'✓ ':'')+esc(displayName(b))+'</p>').join('')):'')+'</div>':'')+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+weeklyReview()+composer():composer()+focus+weeklyReview())+'</div></div>'
 }
 import {findSlot} from './slots.js';
 
@@ -223,7 +224,7 @@ function weekCoverage(state,from,now){
  for(const key of days){
   for(const b of route(state,key).rows){
    busy.push({date:key,start:b.start,end:b.end});
-   if(b.goal&&(key!==from||b.end>now||doneFor(b,state.days[key]||{}))){
+   if(b.goal&&state.goals.includes(b.goal)&&!state.milestones?.[state.goals.indexOf(b.goal)+'-'+b.step]&&!doneFor(b,state.days[key]||{})&&(key!==from||b.end>now)){
     const list=covered.get(b.goal)||[];
     list.push(key+' · '+b.start+'–'+b.end);
     covered.set(b.goal,list);
@@ -321,7 +322,7 @@ let undoPlan;
 function applyPlan(fn){
  const before=JSON.stringify(s);
  fn();
- undoPlan={before,after:JSON.stringify(s)};
+ day();undoPlan={before,after:JSON.stringify(s)};
  persist();render();
 }
 function undoControl(){
@@ -331,22 +332,35 @@ function undoControl(){
 function goalsView(){
  const cards=s.goals.map((g,i)=>{const {steps,j,action}=nextStep(i),n=steps.filter((_,k)=>s.milestones?.[i+'-'+k]).length;
  return '<article class="panel"><div class="actions"><h2>'+esc(g)+'</h2><span>'+n+'/3</span></div>'+progress(n,3)+'<p>'+esc(action)+'</p>'+(j>=0?'<div class="actions"><button data-book="'+i+'">Find time</button><button class="secondary" data-achieve="'+i+'-'+j+'">Done ✓</button></div>':'')+editSteps(i,steps)+fold('All steps',steps.map((x,k)=>'<label class="milestone"><input type="checkbox" data-milestone="'+i+'-'+k+'" '+(s.milestones?.[i+'-'+k]?'checked':'')+'>'+esc(x)+'</label>').join('')+'<button class="secondary small" data-remove-goal="'+i+'">Remove goal</button>')+'</article>'});
- return '<div class="goalsgrid">'+undoControl()+weeklyPanel()+composer()+cards.join('')+'</div>'
+ return '<div class="goalsgrid">'+undoControl()+panel('Add a goal','<form id="quickGoal">'+label('What do you want to achieve?','goalInput','text','','required maxlength="180" placeholder="Run my first 5K"')+'<button type="submit">Add goal</button></form>')+weeklyPanel()+cards.join('')+composer()+'</div>'
 }
 let editing;
 function displayName(b){return b.kind==='fixed'||b.id||b.custom?b.title:b.title==='goalwork'&&s.goals.length?nextStep(0).action:words()[b.title]||b.title}
 $('cancelTime').onclick=()=>$('timeEditor').close();
-$('hideTime').onclick=()=>{ $('timeEditor').close();change(()=>(day().edits??={})[editing.key]={hidden:true}) };
-$('blockEnd').oninput=$('blockStart').oninput=()=>$('blockEnd').setCustomValidity('');
+$('hideTime').onclick=()=>{ $('timeEditor').close();applyPlan(()=>(day().edits??={})[editing.key]={hidden:true}) };
+$('blockDate').oninput=$('blockEnd').oninput=$('blockStart').oninput=()=>$('blockEnd').setCustomValidity('');
 $('editTime').onsubmit=e=>{
  e.preventDefault();
  const title=$('blockName').value.trim(),start=$('blockStart').value,end=$('blockEnd').value;
  if(!title)return $('blockName').focus();
  if(start>=end){$('blockEnd').setCustomValidity('Choose a later end time');return $('blockEnd').reportValidity()}
- $('timeEditor').close();change(()=>{
+ const targetDay=editing?date:$('blockDate').value;
+ const conflicts=b=>b.start<end&&start<b.end;
+ const clash=route(s,targetDay).rows.find(b=>b.key!==editing?.key&&conflicts(b)&&(b.kind==='fixed'||s.days[targetDay]?.edits?.[b.key]||doneFor(b,s.days[targetDay]||{})));
+ const series=editing?.weekdays&&s.events.find(b=>b.id!==editing.id&&conflicts(b)&&(b.date?editing.weekdays.includes(new Date(b.date+'T12:00:00').getDay()):b.weekdays?.some(d=>editing.weekdays.includes(d))));
+ const conflict=clash||series;
+ if(conflict){
+  pulse([20,40,20]);
+  $('blockEnd').setCustomValidity('Overlaps '+displayName({...conflict,custom:true})+' ('+conflict.start+'–'+conflict.end+'). Choose another time.');
+  return $('blockEnd').reportValidity();
+ }
+ $('timeEditor').close();applyPlan(()=>{
   if(!editing){date=$('blockDate').value;s.events.push({id:uid(),title,start,end,date,source:'manual'});if(view!=='week')view='today'}
   else if(editing.kind==='fixed')Object.assign(s.events.find(x=>x.id===editing.id),{title,start,end});
-  else (day().edits??={})[editing.key]={title,start,end,kind:editing.kind,custom:true};
+  else {
+   const renamed=title!==displayName(editing);
+   (day().edits??={})[editing.key]={...editing,start,end,...(renamed?{title,custom:true}:{})};
+  }
   filter='all';notice=''
  })
 };
@@ -384,7 +398,7 @@ function render(){
  if(view==='today'||view==='week'){html=timeline();
  }else if(view==='training'){
  const bp=s.blueprint,wd=new Date(date+'T12:00:00').getDay(),split=s.split[wd]||'Recovery',ws=workoutFor(split,bp?.equipment||'gym').map(e=>{const alt=d.swaps?.[e.id];return alt?{...e,...alt,id:e.id}:e}),log=d.workoutLog||{};
- html='<div class="grid">'+panel('Training week','<div class="week-cards">'+[1,2,3,4,5,6,0].map(i=>'<div class="week-card"><span class="muted">'+esc(new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'short'}).format(new Date(2024,0,7+i)))+'</span><strong>'+esc(s.split[i]||'Recovery')+'</strong></div>').join('')+'</div>'+button('editSplit','Edit training split',true)+'<p class="muted"><a href="'+sources.training+'" target="_blank" rel="noopener">ACSM training guidance</a> · <a href="'+sources.youth+'" target="_blank" rel="noopener">AAP youth training guidance</a></p>','hero')+panel(split+' · '+date,'<div class="row">'+button('prev','‹',true)+label('Date','selectDate','date',date)+button('next','›',true)+'</div>'+progress(ws.filter(e=>d.workoutDone?.[e.id]).length,ws.length)+(ws.length?'<p class="muted">Warm up gently, choose manageable resistance, leave repetitions in reserve, and stop for pain. A qualified coach should check technique, especially for young lifters.</p>'+ws.map((e,i)=>'<article class="exercise"><canvas width="260" height="156" data-pose="'+e.pose+'" data-muscle="'+e.primary+'" role="img" aria-label="'+esc(e.name+' start and finish schematic; highlighted area '+e.muscles)+'"></canvas><div><h3>'+esc(e.name)+'</h3><p class="muscles">'+esc(e.muscles)+'</p><div class="chip">'+e.sets+' sets · '+e.reps+' · rest '+e.rest+'</div><p class="muted">'+esc(e.cue)+'</p><label>Actual sets / reps / load<input data-workout="'+e.id+'" value="'+esc(log[e.id]||'')+'" placeholder="e.g. 2 × 10, comfortable weight"></label><label class="milestone"><input type="checkbox" data-workoutdone="'+e.id+'" '+(d.workoutDone?.[e.id]?'checked':'')+'> Completed</label><details><summary>Swap exercise</summary><label>Choose movement<select data-exercise="'+e.id+'"><option value="">'+esc(e.name)+'</option>'+availableExercises(bp?.equipment||'home').filter(a=>a.primary===e.primary&&a.name!==e.name).map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('')+'</select></label></details></div></article>').join(''):'<p class="muted">Rest, enjoy comfortable movement, and prepare for the next session.</p>'))+fold('Training notes','<p class="muted">The illustrations are simplified movement diagrams. Use the cues and learn proper form in person before loading unfamiliar exercises. Progress gradually when every repetition is controlled. </p>'+button('openBlueprint','Update goals and equipment',true))+'</div>';
+ html='<div class="grid">'+panel('Training week','<div class="week-cards">'+[1,2,3,4,5,6,0].map(i=>'<div class="week-card"><span class="muted">'+esc(new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'short'}).format(new Date(2024,0,7+i)))+'</span><strong>'+esc(s.split[i]||'Recovery')+'</strong></div>').join('')+'</div>'+button('editSplit','Edit training split',true)+'<p class="muted"><a href="'+sources.training+'" target="_blank" rel="noopener">ACSM training guidance</a> · <a href="'+sources.youth+'" target="_blank" rel="noopener">AAP youth training guidance</a></p>','hero')+panel(split+' · '+date,'<div class="row">'+button('prev','‹',true).replace('<button','<button aria-label="Previous day"')+label('Date','selectDate','date',date)+button('next','›',true).replace('<button','<button aria-label="Next day"')+'</div>'+progress(ws.filter(e=>d.workoutDone?.[e.id]).length,ws.length)+(ws.length?'<p class="muted">Warm up gently, choose manageable resistance, leave repetitions in reserve, and stop for pain. A qualified coach should check technique, especially for young lifters.</p>'+ws.map((e,i)=>'<article class="exercise"><canvas width="260" height="156" data-pose="'+e.pose+'" data-muscle="'+e.primary+'" role="img" aria-label="'+esc(e.name+' start and finish schematic; highlighted area '+e.muscles)+'"></canvas><div><h3>'+esc(e.name)+'</h3><p class="muscles">'+esc(e.muscles)+'</p><div class="chip">'+e.sets+' sets · '+e.reps+' · rest '+e.rest+'</div><p class="muted">'+esc(e.cue)+'</p><label>Actual sets / reps / load<input data-workout="'+e.id+'" value="'+esc(log[e.id]||'')+'" placeholder="e.g. 2 × 10, comfortable weight"></label><label class="milestone"><input type="checkbox" data-workoutdone="'+e.id+'" '+(d.workoutDone?.[e.id]?'checked':'')+'> Completed</label><details><summary>Swap exercise</summary><label>Choose movement<select data-exercise="'+e.id+'"><option value="">'+esc(e.name)+'</option>'+availableExercises(bp?.equipment||'home').filter(a=>a.primary===e.primary&&a.name!==e.name).map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('')+'</select></label></details></div></article>').join(''):'<p class="muted">Rest, enjoy comfortable movement, and prepare for the next session.</p>'))+fold('Training notes','<p class="muted">The illustrations are simplified movement diagrams. Use the cues and learn proper form in person before loading unfamiliar exercises. Progress gradually when every repetition is controlled. </p>'+button('openBlueprint','Update goals and equipment',true))+'</div>';
  }else if(view==='goals'){
  html=goalsView()+'<details id="splitPanel"><summary>Weekly training split</summary>'+
  panel(t('Weekly training split','Rutina semanal','Programme hebdomadaire'),[1,2,3,4,5,6,0].map(n=>label(new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'long'}).format(new Date(2024,0,7+n)), 'split'+n,'text',s.split[n]||'')).join('')+button('saveSplit',w.save))+'</details>';
@@ -407,13 +421,13 @@ function render(){
 function change(fn){fn();persist();render()}
 function status(msg){notice=msg;render()}
 function move(n){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);date=dayKey(d);render()}
-$('nav').addEventListener('click',e=>{const target=e.target.closest('[data-view]');if(target){if(target.dataset.view==='today'&&view!=='today')date=dayKey();filter='all';view=target.dataset.view;window.scrollTo(0,0);notice='';render()}});
+$('nav').addEventListener('click',e=>{const target=e.target.closest('[data-view]');if(target){if(target.dataset.view==='today')date=dayKey();filter='all';view=target.dataset.view;window.scrollTo(0,0);notice='';render()}});
 $('language').onchange=()=>change(()=>s.language=Number($('language').value));
 $('setupButton').onclick=()=>openSetup(true);
-function openSetup(look){personalize(look);$('brief').value=s.brief;$('preferences').value=s.preferences||'';$('start').value=s.start;$('end').value=s.end;$('setup').showModal()};
+function openSetup(look){$('previewPlan').replaceChildren();$('end').setCustomValidity('');personalize(look);$('brief').value=s.brief;$('preferences').value=s.preferences||'';$('start').value=s.start;$('end').value=s.end;$('setup').showModal()};
 $('cancelSetup').onclick=()=>$('setup').close();
 $('exampleBrief').onclick=()=>{$('brief').value='I want to get excellent grades, grow stronger, and have more energy. I am 20 and have been lifting for a year. I train 4 days a week. Class Tue Thu 13:30–14:50. Work Fri 09:00–14:00. I like chicken, rice and berries, and have gym access. Wake up at 7am and go to bed at 10pm.'};
-$('onboarding').onsubmit=e=>{e.preventDefault();if($('start').value>=$('end').value){$('end').setCustomValidity('End must be after start');$('end').reportValidity();return}$('end').setCustomValidity('');const p=buildProfile($('brief').value,{start:$('start').value,end:$('end').value,preferences:$('preferences').value});change(()=>{s.brief=$('brief').value;s.preferences=p.preferences;s.start=p.start;s.end=p.end;const oldGoals=s.goals,oldMarks=s.milestones||{};s.goals=p.goals;s.split=p.split;s.blueprint={...p,events:undefined,tasks:undefined,goals:undefined,preferences:undefined,split:undefined};s.milestones=Object.fromEntries(p.goals.flatMap((g,i)=>[0,1,2].map(j=>[i+'-'+j,!!oldMarks[oldGoals.indexOf(g)+'-'+j]])));s.events=[...s.events.filter(x=>x.source!=='prompt'),...p.events.map(x=>({...x,source:'prompt'})).filter(e=>!s.events.some(x=>x.source!=='prompt'&&x.title===e.title&&x.start===e.start&&x.end===e.end&&String(x.weekdays)===String(e.weekdays)))];s.tasks=[...s.tasks,...p.tasks.filter(e=>!s.tasks.some(x=>x.title===e.title&&x.due===e.due))];s.unparsed=p.unparsed;filter='all';if(view!=='week')view='today';notice=p.unparsed.length?'Check these times · '+p.unparsed.join(', '):'Your week is ready.'});$('setup').close()};
+$('onboarding').onsubmit=e=>{e.preventDefault();if(!$('brief').value.trim())return $('brief').focus();if($('start').value>=$('end').value){$('start').closest('details').open=true;$('end').setCustomValidity('End must be after start');$('end').reportValidity();return}$('end').setCustomValidity('');const p=buildProfile($('brief').value,{start:$('start').value,end:$('end').value,preferences:$('preferences').value});change(()=>{s.brief=$('brief').value;s.preferences=p.preferences;s.start=p.start;s.end=p.end;const oldGoals=s.goals,oldMarks=s.milestones||{};s.goals=p.goals;s.split=p.split;s.blueprint={...p,events:undefined,tasks:undefined,goals:undefined,preferences:undefined,split:undefined};s.milestones=Object.fromEntries(p.goals.flatMap((g,i)=>[0,1,2].map(j=>[i+'-'+j,!!oldMarks[oldGoals.indexOf(g)+'-'+j]])));s.events=[...s.events.filter(x=>x.source!=='prompt'),...p.events.map(x=>({...x,source:'prompt'})).filter(e=>!s.events.some(x=>x.source!=='prompt'&&x.title===e.title&&x.start===e.start&&x.end===e.end&&String(x.weekdays)===String(e.weekdays)))];s.tasks=[...s.tasks,...p.tasks.filter(e=>!s.tasks.some(x=>x.title===e.title&&x.due===e.due))];s.unparsed=p.unparsed;filter='all';if(view!=='week')view='today';notice=p.unparsed.length?'Check these times · '+p.unparsed.join(', '):'Your week is ready.'});$('setup').close()};
 
 $('end').oninput=()=>$('end').setCustomValidity('');
 function download(name,body){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -423,7 +437,19 @@ async function googleRefresh(){if(!googleToken)return;let items=[],page='';const
 async function connectGoogle(){const clientId=hostedGoogleClientId||$('clientId')?.value.trim()||'';if(!hostedGoogleClientId){s.clientId=clientId;persist()}if(!clientId)return status(t('Enter your OAuth web client ID.','Introduce tu ID OAuth.','Entrez votre ID OAuth.'));if(googleToken){try{await googleRefresh();return}catch{googleToken='';clearInterval(autoSync)}}try{if(!window.google?.accounts?.oauth2)await loadGoogle();google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/calendar.readonly',error_callback:err=>status(err.type==='popup_closed'?t('Google connection cancelled.','Conexión cancelada.','Connexion annulée.'):t('Google sign-in could not open. Allow pop-ups and try again.','Permite ventanas emergentes e inténtalo de nuevo.','Autorisez les fenêtres contextuelles et réessayez.')),callback:async response=>{if(!response.access_token)return status(response.error_description||'Google authorization failed.');googleToken=response.access_token;try{await googleRefresh();clearInterval(autoSync);autoSync=setInterval(()=>googleRefresh().catch(()=>{clearInterval(autoSync);googleToken='';status(t('Google access expired. Reconnect in Settings.','Acceso expirado. Reconecta.','Accès expiré. Reconnectez-vous.'))}),300000)}catch(err){googleToken='';status(err.message)}}}).requestAccessToken()}catch(err){status(err.message)}}
 async function canvasRefresh(){if(!canvasToken)return;const origin=new URL(s.canvasOrigin).origin;async function all(path){let url=new URL(path,origin),out=[];for(let page=0;url&&page<20;page++){const r=await fetch(url,{headers:{Authorization:'Bearer '+canvasToken},redirect:'error'});if(!r.ok)throw Error('Canvas '+r.status);const j=await r.json();if(!Array.isArray(j))throw Error('Canvas response invalid');out.push(...j);const link=r.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/);url=link?new URL(link[1]):null;if(url&&url.origin!==origin)throw Error('Unsafe pagination origin')}return out}
  const courses=await all('/api/v1/courses?enrollment_state=active&per_page=100');const tasks=[];for(const course of courses.slice(0,30)){const a=await all('/api/v1/courses/'+encodeURIComponent(course.id)+'/assignments?include[]=submission&per_page=100');for(const x of a){if(!x.due_at||!x.published||x.submission?.submitted_at||['submitted','graded'].includes(x.submission?.workflow_state))continue;tasks.push({id:'c-'+course.id+'-'+x.id,title:course.name+': '+x.name,due:dayKey(new Date(x.due_at)),minutes:45,done:false,source:'canvas'})}}change(()=>{s.tasks=[...s.tasks.filter(x=>x.source!=='canvas'),...tasks.map(x=>({...x,done:s.tasks.find(y=>y.id===x.id)?.done||false}))];notice=t('Canvas assignments synced: ','Tareas sincronizadas: ','Devoirs synchronisés : ')+tasks.length})}
-$('screen').addEventListener('change',e=>{const el=e.target;if(el.id==='filter'){filter=el.value;render();return}if(el.dataset.option)return change(()=>s[el.dataset.option]=el.checked);if(el.id==='selectDate'&&el.value){date=el.value;render()}if(el.dataset.block)change(()=>day().checks[el.dataset.block]=el.checked);if(el.dataset.milestone)change(()=>{s.milestones??={};s.milestones[el.dataset.milestone]=el.checked});if(el.dataset.mealchoice){const offset=$('tasteOptions').querySelector('details').scrollTop;change(()=>{(s.mealChoices??={})[el.dataset.mealchoice]=el.checked});$('tasteOptions').hidden=false;const list=$('tasteOptions').querySelector('details');list.open=true;list.scrollTop=offset;return}if(el.dataset.grocery){s.grocery??={};s.grocery[el.dataset.grocery]=el.checked;persist()}if(el.dataset.exercise&&el.value){const alt=availableExercises(s.blueprint?.equipment||'home').find(a=>a.id===el.value);if(alt)change(()=>{day().swaps??={};day().swaps[el.dataset.exercise]=alt});return}if(el.dataset.workout){day().workoutLog??={};day().workoutLog[el.dataset.workout]=el.value;persist()}if(el.dataset.workoutdone){day().workoutDone??={};day().workoutDone[el.dataset.workoutdone]=el.checked;persist();const bar=document.querySelector("#screen progress");if(bar)bar.value=document.querySelectorAll("[data-workoutdone]:checked").length}if(el.dataset.task)change(()=>{const task=s.tasks.find(x=>x.id===el.dataset.task);if(task)task.done=el.checked})});
+$('screen').addEventListener('change',e=>{const el=e.target;if(el.id==='filter'){filter=el.value;render();return}if(el.dataset.option)return change(()=>s[el.dataset.option]=el.checked);if(el.id==='selectDate'&&el.value&&el.value.length===10&&el.value>='1000-01-01'&&el.value<='9999-12-20'){date=el.value;render()}if(el.dataset.block)change(()=>day().checks[el.dataset.block]=el.checked);if(el.dataset.milestone)change(()=>{s.milestones??={};s.milestones[el.dataset.milestone]=el.checked});if(el.dataset.mealchoice){const offset=$('tasteOptions').querySelector('details').scrollTop;change(()=>{(s.mealChoices??={})[el.dataset.mealchoice]=el.checked});$('tasteOptions').hidden=false;const list=$('tasteOptions').querySelector('details');list.open=true;list.scrollTop=offset;return}if(el.dataset.grocery){s.grocery??={};s.grocery[el.dataset.grocery]=el.checked;persist()}if(el.dataset.exercise&&el.value){const alt=availableExercises(s.blueprint?.equipment||'home').find(a=>a.id===el.value);if(alt)change(()=>{day().swaps??={};day().swaps[el.dataset.exercise]=alt});return}if(el.dataset.workout){day().workoutLog??={};day().workoutLog[el.dataset.workout]=el.value;persist()}if(el.dataset.workoutdone){day().workoutDone??={};day().workoutDone[el.dataset.workoutdone]=el.checked;persist();const bar=document.querySelector("#screen progress");if(bar)bar.value=document.querySelectorAll("[data-workoutdone]:checked").length}if(el.dataset.task)change(()=>{const task=s.tasks.find(x=>x.id===el.dataset.task);if(task)task.done=el.checked})});
+$('screen').addEventListener('submit',e=>{
+ if(e.target.id!=='quickGoal')return;
+ e.preventDefault();
+ const input=$('goalInput'),g=input.value.trim();
+ if(!g||s.goals.some(x=>x.toLowerCase()===g.toLowerCase())){
+  input.setCustomValidity(g?'Already on your list.':'Enter a goal.');
+  input.oninput=()=>input.setCustomValidity('');
+  return input.reportValidity();
+ }
+ change(()=>{s.goals.push(g);notice='Goal added. Edit its milestones or choose Find time.'});
+ document.querySelector('.goalsgrid article:last-of-type')?.scrollIntoView({block:'center'});
+});
 $('screen').addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el)return;const id=el.id;const val=x=>$(x)?.value?.trim()||'';const w=words();
  const data=el.dataset;
@@ -477,9 +503,13 @@ $('screen').addEventListener('click',async e=>{
   const b=route(s,date).rows.find(x=>x.key===el.dataset.tick),d=day(),on=!doneFor(b,d);
   delete d.checks[b.start+'|'+b.title];d.checks[b.key]=on;pulse(on?[12,45,18]:8);
   if(b.kind==='meal'&&!b.custom&&slots.includes(b.title))logMeal(d,b.title,on?menu(s,date)[b.title]:null,1);
+  if(b.kind!=='fixed'&&!b.goal){
+   if(on&&!d.edits?.[b.key])(d.edits??={})[b.key]={...b,completionPin:true};
+   else if(!on&&d.edits?.[b.key]?.completionPin)delete d.edits[b.key];
+  }
   if(b.goal&&b.kind!=='fixed'){
-   if(on)(d.edits??={})[b.key]={goal:b.goal,step:b.step,title:b.title,kind:b.kind,start:b.start,end:b.end,custom:true};
-   else if(d.edits)delete d.edits[b.key]
+   if(on)(d.edits??={})[b.key]={...b,completionPin:!d.edits?.[b.key]};
+   else if(d.edits?.[b.key]?.completionPin)delete d.edits[b.key]
   }
   if(b.goal){const i=s.goals.indexOf(b.goal);if(i>=0)(s.milestones??={})[i+'-'+b.step]=on}
  });
@@ -491,6 +521,11 @@ $('screen').addEventListener('click',async e=>{
   if(confirm(additions.map(x=>x.goal+' · '+x.slot.date+' '+x.slot.start).join('\n')+'\nBook these sessions?'))
    applyPlan(()=>{for(const {slot,...item} of additions)s.events.push({...slot,...item,id:uid(),source:'goal'})});
   return;
+ }
+ if(id==='jumpNext'){
+  filter='all';render();
+  const next=document.querySelector('.slot.current .slotInfo');
+  next?.focus({preventScroll:true});next?.scrollIntoView({block:'center'});return;
  }
  if(id==='rescueDay'&&date===dayKey()){
   const changes=rescue(s,date,new Date().toTimeString().slice(0,5));
@@ -506,11 +541,12 @@ $('screen').addEventListener('click',async e=>{
   });
   return;
  }
- if(id==='resetDay')return change(()=>{const d=day();d.edits=Object.fromEntries(Object.entries(d.edits||{}).filter(([k,x])=>x.goal&&d.checks[k]))});
+ if(id==='resetDay')return applyPlan(()=>{const d=day();d.edits=Object.fromEntries(Object.entries(d.edits||{}).filter(([k,x])=>d.checks[k]))});
  if(id==='newTime'||id==='newBlock'||el.dataset.edit){
   editing=route(s,date).rows.find(b=>b.key===el.dataset.edit);
   const b=editing;
   $('blockName').value=b?displayName(b):'';
+  $('blockName').readOnly=b?.kind==='meal'&&!b.custom;
   $('blockStart').value=b?.start||'09:00';$('blockEnd').value=b?.end||'10:00';
   $('blockDate').value=date;$('blockDate').disabled=!!b;
   $('editHeading').textContent=b?.weekdays?'Edit weekly series':b?'Edit block':'Add time';
@@ -536,7 +572,8 @@ $('screen').addEventListener('click',async e=>{
  if(el.dataset.achieve)return change(()=>(s.milestones??={})[el.dataset.achieve]=true);
  if(el.dataset.book!==undefined){
   const {goal,j,action}=nextStep(+el.dataset.book),from=date<dayKey()?dayKey():date;
-  const existing=s.events.find(x=>x.goal===goal&&x.step===j&&x.date>=dayKey());
+  const now=new Date().toTimeString().slice(0,5);
+  const existing=Array.from({length:7},(_,i)=>shift(from,i)).flatMap(k=>route(s,k).rows.map(b=>({...b,date:k}))).find(x=>x.goal===goal&&x.step===j&&(x.date>dayKey()||x.end>now));
   const slot=existing||opening(s,from,from===dayKey()?new Date().toTimeString().slice(0,5):'00:00');
   if(!slot)return status('No free 20 minutes this week. Try another date.');
   return change(()=>{
@@ -554,12 +591,12 @@ $('screen').addEventListener('click',async e=>{
  if(id==='editSchedule'){view='week';render();return}
  if(id==='editSplit'){view='goals';render();$('splitPanel').open=true;$('splitPanel').scrollIntoView();return}
  if(el.dataset.swap){const old=el.dataset.swap,choices=workoutFor('Full body A','home');const alt=choices.find(x=>x.primary===workoutFor(s.split[new Date(date+'T12:00:00').getDay()],s.blueprint?.equipment||'gym').find(x=>x.id===old)?.primary);if(!alt||alt.id===old)return status('No matching swap in the current library. You can edit your split.');return change(()=>{day().swaps??={};if(day().swaps[old])delete day().swaps[old];else day().swaps[old]=alt})}
- if(el.dataset.removeEvent)return change(()=>s.events=s.events.filter(x=>x.id!==el.dataset.removeEvent));
+ if(el.dataset.removeEvent)return applyPlan(()=>s.events=s.events.filter(x=>x.id!==el.dataset.removeEvent));
  if(el.dataset.removeTask)return change(()=>s.tasks=s.tasks.filter(x=>x.id!==el.dataset.removeTask));
  if(id==='prev')return move(-1);if(id==='next')return move(1);
  if(id==='generate')return change(()=>{const d=day();d.priorities=val('dailyPriorities').split('\n').map(x=>x.trim()).filter(Boolean);d.planned=true;d.planTime=date===dayKey()?new Date().toTimeString().slice(0,5):'00:00'});
  if(id==='saveMetrics'){if(['sleep','steps','energy'].some(x=>!$(x).checkValidity()))return ['sleep','steps','energy'].find(x=>!$(x).checkValidity())&&$(['sleep','steps','energy'].find(x=>!$(x).checkValidity())).reportValidity();return change(()=>{for(const k of ['sleep','steps','energy','lift'])day()[k]=val(k)})}
- if(id==='addGoal'&&val('goalInput'))return change(()=>s.goals.push(val('goalInput')));
+ 
  if(id==='saveSplit')return change(()=>{s.blueprint={...s.blueprint,wantsFitness:true};for(let i=0;i<7;i++)s.split[i]=val('split'+i)});
  if(id==='addEvent'){if(!val('eventTitle')||!val('eventDate')||val('eventStart')>=val('eventEnd'))return status(t('Enter a valid title, date and time range.','Introduce título, fecha y horas válidas.','Saisissez un titre, une date et des heures valides.'));return change(()=>s.events.push({id:uid(),title:val('eventTitle'),date:val('eventDate'),start:val('eventStart'),end:val('eventEnd'),source:'manual'}))}
  if(id==='addTask'&&val('taskTitle'))return change(()=>s.tasks.push({id:uid(),title:val('taskTitle'),due:val('taskDue'),minutes:Math.max(15,Math.min(180,+val('taskMinutes')||45)),done:false,source:'manual'}));
