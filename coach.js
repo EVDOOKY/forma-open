@@ -44,7 +44,7 @@ export function buildProfile(brief,{start='07:00',end='22:00',preferences=''}={}
  const wake=brief.match(/(?:wake(?: up)?|day starts?)\s*(?:at|around|:)??\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm))/i);
  const bed=brief.match(/(?:bedtime|go to bed|sleep at|day ends?)\s*(?:at|around|:)??\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm))/i);
  const a=wake?clock(wake[1]):start,b=bed?clock(bed[1]):end;const age=ageOf(brief);
- const unique=[...new Set(goals.filter(Boolean))].slice(0,16);const flags=categories(unique.join(' ')+' '+brief);
+ const unique=[...new Set(goals.flatMap(g=>g.split(/\s*,\s*(?:and\s+)?(?=(?:ace|earn|get|grow|become|build|bench|improve|maximi[sz]e|achieve|have|learn|save|read|run|study|cook|prep|sleep|recover|find|land|start)\b)|\s+and\s+(?=(?:ace|earn|get|grow|become|build|bench|improve|maximi[sz]e|achieve|have|learn|save|read|run|study|cook|prep|sleep|recover|find|land|start)\b)/i)).map(g=>g.trim()).filter(Boolean))].slice(0,16);const flags=categories(unique.join(' ')+' '+brief);
  const wantsFitness=flags.strength||/sport|exercise|run|active|golf|work out/i.test(brief);
  const split=wantsFitness?trainingSplit(brief,p.split):Object.fromEntries(names.map((_,i)=>[i,'Recovery']));
  const equipment=/\b(?:no gym|home only|bodyweight|no equipment|at home)\b/i.test(brief+' '+preferences)?'home':/\b(gym|barbell|dumbbell|fitness center|lifting)\b/i.test(brief+' '+preferences)?'gym':'home';
