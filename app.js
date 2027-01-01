@@ -1,6 +1,6 @@
 import {macros,measureData,totals,reference,logMeal} from './nutrition.js';
 import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=fuel1';
-import {shift,stepsFor,route,opening} from './guide.js?v=weekly1';
+import {shift,stepsFor,route,opening} from './guide.js?v=weekly2';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
 import {recipeLibrary,buildProfile,workoutFor,wholeDay,milestones,selectRecipes,menuForDay,availableExercises,sources} from './coach.js?v=44e9b77';
 import {paintMovements} from './movement.js';
@@ -35,8 +35,8 @@ function syncLabels(){
  $('nav').innerHTML=['today','goals','week','training','meals','tasks','settings'].map(k=>'<button data-view="'+k+'" class="'+(k===view?'active':'')+'"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'+esc(w[k])+'</button>').join('');
  $('heading').textContent=w[view];$('dateLabel').textContent=new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date(date+'T12:00:00'));
  $('setupButton').textContent=t('Personalize','Personalizar','Personnaliser');
- $('setupTitle').textContent=t('Imagine your ideal life.','Imagina tu vida ideal.','Imaginez votre vie idéale.');
- $('setupHelp').textContent=t('Describe your ideal week. This rebuilds your goals, training split and original prompt schedule.','Describe tu semana para renovar metas y horarios.','Décrivez votre semaine pour revoir vos objectifs et horaires.');
+ $('setupTitle').textContent=t('Tell me about the life you want to build.','Imagina tu vida ideal.','Imaginez votre vie idéale.');
+ $('setupHelp').textContent=t('Include goals, class or work hours, and time you want to keep free. Saving replaces your goals and original schedule. Matching goals keep their progress.','Describe tu semana para renovar metas y horarios.','Décrivez votre semaine pour revoir vos objectifs et horaires.');
  $('briefLabel').textContent=t('Your life, in your own words','Tu vida, en tus palabras','Votre vie, avec vos mots');
  $('brief').placeholder='I want to earn strong grades, improve my strength and build a consistent routine. I have class Tue Thu 13:30–14:50. I can train 3 days a week, have gym access and like chicken, rice and oats. I wake up at 7am and go to bed at 10pm.';
  $('startLabel').textContent=t('Day starts','Inicio del día','Début de journée');$('endLabel').textContent=t('Day ends','Fin del día','Fin de journée');
@@ -55,7 +55,7 @@ const fold=(name,body)=>'<details><summary>'+esc(name)+'</summary>'+body+'</deta
 const doneFor=(x,d)=>!!(d.checks?.[x.key]||d.checks?.[x.start+'|'+x.title]);
 const progress=(n,total)=>'<progress value="'+n+'" max="'+Math.max(total,1)+'"></progress>';
 function nextStep(i){
- const goal=s.goals[i],steps=stepsFor(goal),j=steps.findIndex((_,j)=>!s.milestones?.[i+'-'+j]);
+ const goal=s.goals[i],steps=stepsFor(goal,s),j=steps.findIndex((_,j)=>!s.milestones?.[i+'-'+j]);
  return {goal,steps,j,action:steps[j]||'Review your goal and set a new target'}
 }
 function weekStrip(){
@@ -201,7 +201,7 @@ function timeline(){
  const shown=rows.filter(b=>filter==='all'||filter==='open'&&!doneFor(b,d)||b.kind===filter);
  const title=b=>b.kind==='meal'&&!b.custom?esc(words()[b.title]+' · '+meals[b.title]):b.title==='goalwork'&&s.goals.length?esc(nextStep(0).action):b.kind==='fixed'||b.id||b.custom?esc(b.title):blockTitle(b);
  const lead=next?title(next):done===rows.length?'Day complete':'Time to wrap up';
- const hero='<div class="lead"><div class="ring" style="--angle:'+pct*3.6+'deg"><strong>'+pct+'%</strong></div><div><span class="eyebrow">'+(next?(today&&next.start<=now?'Now':'Up next')+' · '+clock(next.start):fmt(date,{weekday:'long'}))+'</span><h2>'+lead+'</h2><p>'+done+' of '+rows.length+' complete</p></div>'+(next?'<button class="quick" data-tick="'+esc(next.key)+'" aria-label="Complete next block">✓</button>':'')+'</div>';
+ const hero='<div class="lead"><div class="ring" style="--angle:'+pct*3.6+'deg"><strong>'+pct+'%</strong></div><div><span class="eyebrow">'+(next?(today&&next.start<=now?'Now':'Up next')+' · '+clock(next.start):fmt(date,{weekday:'long'}))+'</span><h2>'+lead+'</h2><p>'+done+' of '+rows.length+' complete'+(next?.goal?' · '+esc(next.goal):'')+'</p></div>'+(next?'<button class="quick" data-tick="'+esc(next.key)+'" aria-label="Complete next block">✓</button>':'')+'</div>';
  const nav='<div class="actions dates">'+button('prev','‹',true)+label('','selectDate','date',date)+button('next','›',true)+button('backToday',words().today,true)+'</div>';
  const line=b=>{const on=doneFor(b,d),over=rows.some(x=>x!==b&&b.start<x.end&&b.end>x.start);
  return '<div class="slot '+(on?'checked ':'')+(next===b?'current':'')+'"><time>'+clock(b.start)+'</time><span class="glyph '+esc(b.kind)+'">'+((b.kind==='meal'&&!b.custom&&photo(meals[b.title],'dishIcon'))||kinds[b.kind])+'</span><button class="slotInfo" data-edit="'+esc(b.key)+'"><strong>'+title(b)+'</strong><small>'+clock(b.end)+' · '+esc(category(b.kind))+(over?' · Overlap':'')+'</small></button><button aria-label="Toggle '+esc(b.title)+'" aria-pressed="'+on+'" class="tick" data-tick="'+esc(b.key)+'">'+(on?'✓':'')+'</button>'+(b.kind==='meal'&&!b.custom&&!on?'<div class="slotSwap">'+swapButton(date,b.title)+(feedback===date+':'+b.title?mealFeedback():'')+'</div>':'')+'</div>'};
@@ -212,7 +212,8 @@ function timeline(){
  const insight=unplaced.length?'A tight day. Move one flexible block to make space for '+blockTitle(unplaced[0])+'.':due?'Next assignment · '+esc(due.title)+' '+esc(due.due):goal>=0?esc(nextStep(goal).action):'Choose one thing you’d like to make time for.';
  const focus=panel(t('Your next step','Siguiente paso','Prochaine étape'),'<p>'+insight+'</p>'+go(due?'tasks':'goals',due?'Assignments':'Goals')+fold('Today’s priorities','<textarea id="dailyPriorities" rows="3" placeholder="One per line, up to four">'+esc(d.priorities.join('\n'))+'</textarea>'+button('generate','Update day'))+log);
  const wins=rows.filter(b=>['priority','study','training'].includes(b.kind)||b.goal).slice(0,3);
- return hero+undoControl()+(today?'<div class="actions">'+button('rescueDay','Replan my day',true)+(wins.length?fold('Today’s wins · '+wins.filter(b=>doneFor(b,d)).length+'/'+wins.length,wins.map(b=>'<p>'+(doneFor(b,d)?'✓ ':'')+esc(displayName(b))+'</p>').join('')):'')+'</div>':'')+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+composer():composer()+focus)+'</div></div>'
+ const focusAction=today&&next&&!s.timer?'<div class="focusAction"><select aria-label="Focus duration" id="focusLength"><option value="10">10 min</option><option selected value="25">25 min</option><option value="50">50 min</option></select><button id="startFocus" data-title="'+esc(displayName(next))+'">Start focus</button></div>':'';
+ return hero+focusAction+undoControl()+(today?'<div class="actions">'+button('rescueDay','Replan my day',true)+(wins.length?fold('Today’s wins · '+wins.filter(b=>doneFor(b,d)).length+'/'+wins.length,wins.map(b=>'<p>'+(doneFor(b,d)?'✓ ':'')+esc(displayName(b))+'</p>').join('')):'')+'</div>':'')+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+weeklyReview()+composer():composer()+focus+weeklyReview())+'</div></div>'
 }
 import {findSlot} from './slots.js';
 
@@ -230,13 +231,71 @@ function weekCoverage(state,from,now){
   }
  }
  for(const [i,goal] of state.goals.entries()){
-  const step=stepsFor(goal).findIndex((_,j)=>!state.milestones?.[i+'-'+j]);
+  const step=stepsFor(goal,state).findIndex((_,j)=>!state.milestones?.[i+'-'+j]);
   if(step<0||covered.has(goal))continue;
   const slot=findSlot({from,through:days[6],dayStart:state.start,dayEnd:state.end,earliestTime:now,busy,durationMinutes:20,bufferMinutes:5});
   if(slot)busy.push({date:slot.date,start:state.start,end:state.end});
-  pending.push({goal,step,title:stepsFor(goal)[step],slot});
+  pending.push({goal,step,title:stepsFor(goal,state)[step],slot});
  }
  return {covered,pending};
+}
+
+function pulse(pattern){
+ if(s.haptics&&navigator.vibrate)navigator.vibrate(pattern);
+}
+function weeklyReview(){
+ const days=Array.from({length:7},(_,i)=>shift(dayKey(),i-6));
+ const counts=days.map(k=>Object.values(s.days[k]?.checks||{}).filter(Boolean).length);
+ const peak=Math.max(1,...counts),total=counts.reduce((a,b)=>a+b,0);
+ const trend=counts.map((n,i)=>'<div><b>'+n+'</b><i style="height:'+Math.round(48*n/peak)+'px"></i><small>'+fmt(days[i],{weekday:'short'})+'</small></div>').join('');
+ const minutes=(s.sessions||[]).filter(x=>days.includes(x.day)).reduce((sum,x)=>sum+x.minutes,0);
+ const due=s.tasks.filter(x=>!x.done&&x.due&&x.due<=shift(dayKey(),2)).sort((a,b)=>a.due.localeCompare(b.due))[0];
+ const tip=due?'<p>'+esc(due.title)+' · due '+esc(due.due)+'</p>'+go('tasks','Review deadline'):!s.goals.length?go('goals','Add your first goal'):go('goals','Check your next 7 days');
+ return panel('Last 7 days','<p>'+total+' blocks completed · '+minutes+' focus min</p><div class="trend">'+trend+'</div>'+tip);
+}
+function editSteps(i,steps){
+ return fold('Edit milestones',steps.map((title,j)=>'<label>Step '+(j+1)+'<input maxlength="160" id="step'+i+'_'+j+'" value="'+esc(title)+'"></label>').join('')+'<button data-save-steps="'+i+'">Save milestones</button>');
+}
+function saveSteps(i){
+ const steps=[0,1,2].map(j=>$('step'+i+'_'+j).value.trim());
+ if(steps.some(x=>!x))return alert('Give each step a name.');
+ const g=s.goals[i];
+ change(()=>{
+  s.customSteps={...s.customSteps,[g]:steps};
+  for(const x of s.events)if(x.goal===g&&x.source==='goal'&&x.date>=dayKey()&&!s.days[x.date]?.checks?.['fixed:'+x.id])x.title=steps[x.step];
+  notice='Milestones saved.';
+ });
+}
+function focusStrip(){
+ const f=s.timer;
+ if(!f)return '';
+ return '<section class="panel focusBar"><div><small>Focus · '+f.minutes+' min</small><h2>'+esc(f.title)+'</h2></div><strong id="countdown" role="timer"></strong>'+button('pauseFocus',f.end?'Pause':'Resume',true)+button('stopFocus','Cancel',true)+'</section>';
+}
+function remaining(){return Math.max(0,s.timer.end?s.timer.end-Date.now():s.timer.left)}
+function tickFocus(){
+ if(!s.timer||!$('countdown'))return;
+ const n=Math.ceil(remaining()/1000);
+ $('countdown').textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+ if(!n){
+  const f=s.timer;
+  (s.sessions??=[]).push({day:dayKey(new Date(f.end||Date.now())),minutes:f.minutes});
+  delete s.timer;persist();pulse([18,60,18]);
+  const bar=$('countdown').parentElement;
+  bar.setAttribute('role','status');bar.textContent='Session complete · '+f.minutes+' minutes logged. Take a break.';bar.insertAdjacentHTML('beforeend',button('dismissSession','Done',true));
+ }
+}
+setInterval(tickFocus,500);
+function startFocus(){
+ const minutes=Number($('focusLength').value);
+ s.timer={title:$('startFocus').dataset.title,minutes,end:Date.now()+60000*minutes};
+ persist();render();pulse(10);
+}
+function previewBrief(){
+ const form=$('onboarding');
+ if(!form.reportValidity())return;
+ const p=buildProfile($('brief').value,{start:$('start').value,end:$('end').value,preferences:$('preferences').value});
+ const lines=[...p.goals,...p.events.map(x=>x.title+' · '+x.start+'–'+x.end),...p.tasks.map(x=>x.title),...p.unparsed.map(x=>'Review · '+x)];
+ $('previewPlan').innerHTML='<h3>Your plan · '+esc(p.start)+'–'+esc(p.end)+'</h3>'+lines.map(x=>'<p>'+esc(x)+'</p>').join('');
 }
 
 function weeklyPanel(){
@@ -271,7 +330,7 @@ function undoControl(){
 
 function goalsView(){
  const cards=s.goals.map((g,i)=>{const {steps,j,action}=nextStep(i),n=steps.filter((_,k)=>s.milestones?.[i+'-'+k]).length;
- return '<article class="panel"><div class="actions"><h2>'+esc(g)+'</h2><span>'+n+'/3</span></div>'+progress(n,3)+'<p>'+esc(action)+'</p>'+(j>=0?'<div class="actions"><button data-book="'+i+'">Find time</button><button class="secondary" data-achieve="'+i+'-'+j+'">Done ✓</button></div>':'')+fold('All steps',steps.map((x,k)=>'<label class="milestone"><input type="checkbox" data-milestone="'+i+'-'+k+'" '+(s.milestones?.[i+'-'+k]?'checked':'')+'>'+esc(x)+'</label>').join('')+'<button class="secondary small" data-remove-goal="'+i+'">Remove goal</button>')+'</article>'});
+ return '<article class="panel"><div class="actions"><h2>'+esc(g)+'</h2><span>'+n+'/3</span></div>'+progress(n,3)+'<p>'+esc(action)+'</p>'+(j>=0?'<div class="actions"><button data-book="'+i+'">Find time</button><button class="secondary" data-achieve="'+i+'-'+j+'">Done ✓</button></div>':'')+editSteps(i,steps)+fold('All steps',steps.map((x,k)=>'<label class="milestone"><input type="checkbox" data-milestone="'+i+'-'+k+'" '+(s.milestones?.[i+'-'+k]?'checked':'')+'>'+esc(x)+'</label>').join('')+'<button class="secondary small" data-remove-goal="'+i+'">Remove goal</button>')+'</article>'});
  return '<div class="goalsgrid">'+undoControl()+weeklyPanel()+composer()+cards.join('')+'</div>'
 }
 let editing;
@@ -297,7 +356,7 @@ $('screen').addEventListener('input',e=>{
  if(e.target.id==='idea'){draft=e.target.value;review=null;document.querySelector('.proposal')?.remove()}});
 function appearance(){
  const buttons=(key,values,fallback)=>'<div class="choices">'+values.map(x=>'<button type="button" class="swatch '+x+'" data-'+key+'="'+x+'" aria-pressed="'+((s[key]||fallback)===x)+'">'+x+'</button>').join('')+'</div>';
- return panel(t('Appearance','Apariencia','Apparence'),'<small>'+t('Surface','Fondo','Fond')+'</small>'+buttons('surface',['graphite','midnight','linen'],'graphite')+'<small>'+t('Accent color','Color','Couleur')+'</small>'+buttons('theme',['sage','sky','apricot','silver','iris','rose'],'sage')+['compact','clock24'].map((x,i)=>'<label class="milestone"><input type="checkbox" data-option="'+x+'" '+(s[x]?'checked':'')+'>'+(i?'24-hour clock':'Compact timeline')+'</label>').join(''),'wide')
+ return panel(t('Appearance','Apariencia','Apparence'),'<small>'+t('Surface','Fondo','Fond')+'</small>'+buttons('surface',['graphite','midnight','linen'],'graphite')+'<small>'+t('Accent color','Color','Couleur')+'</small>'+buttons('theme',['sage','sky','apricot','silver','iris','rose'],'sage')+['compact','clock24','haptics'].map((x,i)=>'<label class="milestone"><input type="checkbox" data-option="'+x+'" '+(s[x]?'checked':'')+'>'+(['Compact timeline','24-hour clock','Haptic feedback where supported'][i])+'</label>').join(''),'wide')
 }
 function personalize(look){
  $('lookTab').setAttribute('aria-pressed',String(look));
@@ -339,20 +398,22 @@ function render(){
  panel(t('Calendar file','Archivo de calendario','Fichier calendrier'),'<p class="muted">'+esc(t('Import an .ics export from Apple, Google, Outlook or Canvas. Simple timed events only; recurring, all-day and timezone-specific records may be skipped.','Importa un archivo .ics. Los eventos complejos pueden omitirse.','Importez un fichier .ics. Les événements complexes peuvent être ignorés.'))+'</p><input id="icsFile" type="file" accept=".ics,text/calendar">'+button('icsImport',t('Import events','Importar eventos','Importer les événements')))+
  panel(t('Data and privacy','Datos y privacidad','Données et confidentialité'),'<p class="muted">'+esc(t('Your profile, imported event titles and tasks are stored locally in this browser. No server account, remote AI or automatic background notifications.','Tu perfil y los eventos se guardan localmente.','Votre profil et vos événements sont stockés localement.'))+'</p>'+button('exportData',t('Export JSON backup','Exportar copia JSON','Exporter JSON'))+'<input id="backupFile" type="file" accept=".json">'+button('importData',t('Restore backup','Restaurar copia','Restaurer la sauvegarde'),true))+'</div>';
  }
- $('screen').innerHTML=(notice?'<div class="panel status" role="status" style="margin-bottom:14px">'+esc(notice)+'</div>':'')+(s.unparsed?.length?'<div class="panel danger" style="margin-bottom:14px">'+esc(t('Review unrecognized schedule lines: ','Revisa líneas no reconocidas: ','Vérifiez les lignes non reconnues : ')+s.unparsed.join(' / '))+'</div>':'')+html;
+ $('screen').innerHTML=focusStrip()+(notice?'<div class="panel status" role="status" style="margin-bottom:14px">'+esc(notice)+'</div>':'')+(s.unparsed?.length?'<div class="panel danger" style="margin-bottom:14px">'+esc(t('Review unrecognized schedule lines: ','Revisa líneas no reconocidas: ','Vérifiez les lignes non reconnues : ')+s.unparsed.join(' / '))+'</div>':'')+html;
+ tickFocus();
+ document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view?'page':'false'));
  if(view==='settings')loadGoogle().catch(()=>{});
  if(view==='training')paintMovements($('screen'));
 }
 function change(fn){fn();persist();render()}
 function status(msg){notice=msg;render()}
 function move(n){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);date=dayKey(d);render()}
-$('nav').addEventListener('click',e=>{if(e.target.dataset.view){if(e.target.dataset.view==='today'&&view!=='today')date=dayKey();filter='all';view=e.target.dataset.view;notice='';render()}});
+$('nav').addEventListener('click',e=>{const target=e.target.closest('[data-view]');if(target){if(target.dataset.view==='today'&&view!=='today')date=dayKey();filter='all';view=target.dataset.view;window.scrollTo(0,0);notice='';render()}});
 $('language').onchange=()=>change(()=>s.language=Number($('language').value));
 $('setupButton').onclick=()=>openSetup(true);
 function openSetup(look){personalize(look);$('brief').value=s.brief;$('preferences').value=s.preferences||'';$('start').value=s.start;$('end').value=s.end;$('setup').showModal()};
 $('cancelSetup').onclick=()=>$('setup').close();
 $('exampleBrief').onclick=()=>{$('brief').value='I want to get excellent grades, grow stronger, and have more energy. I am 20 and have been lifting for a year. I train 4 days a week. Class Tue Thu 13:30–14:50. Work Fri 09:00–14:00. I like chicken, rice and berries, and have gym access. Wake up at 7am and go to bed at 10pm.'};
-$('onboarding').onsubmit=e=>{e.preventDefault();if($('start').value>=$('end').value){$('end').setCustomValidity('End must be after start');$('end').reportValidity();return}$('end').setCustomValidity('');const p=buildProfile($('brief').value,{start:$('start').value,end:$('end').value,preferences:$('preferences').value});change(()=>{s.brief=$('brief').value;s.preferences=p.preferences;s.start=p.start;s.end=p.end;s.goals=p.goals;s.split=p.split;s.blueprint={...p,events:undefined,tasks:undefined,goals:undefined,preferences:undefined,split:undefined};s.milestones={};s.events=[...s.events.filter(x=>x.source!=='prompt'),...p.events.map(x=>({...x,source:'prompt'})).filter(e=>!s.events.some(x=>x.source!=='prompt'&&x.title===e.title&&x.start===e.start&&x.end===e.end&&String(x.weekdays)===String(e.weekdays)))];s.tasks=[...s.tasks,...p.tasks.filter(e=>!s.tasks.some(x=>x.title===e.title&&x.due===e.due))];s.unparsed=p.unparsed;filter='all';if(view!=='week')view='today';notice=p.unparsed.length?'Check these times · '+p.unparsed.join(', '):'Your week is ready.'});$('setup').close()};
+$('onboarding').onsubmit=e=>{e.preventDefault();if($('start').value>=$('end').value){$('end').setCustomValidity('End must be after start');$('end').reportValidity();return}$('end').setCustomValidity('');const p=buildProfile($('brief').value,{start:$('start').value,end:$('end').value,preferences:$('preferences').value});change(()=>{s.brief=$('brief').value;s.preferences=p.preferences;s.start=p.start;s.end=p.end;const oldGoals=s.goals,oldMarks=s.milestones||{};s.goals=p.goals;s.split=p.split;s.blueprint={...p,events:undefined,tasks:undefined,goals:undefined,preferences:undefined,split:undefined};s.milestones=Object.fromEntries(p.goals.flatMap((g,i)=>[0,1,2].map(j=>[i+'-'+j,!!oldMarks[oldGoals.indexOf(g)+'-'+j]])));s.events=[...s.events.filter(x=>x.source!=='prompt'),...p.events.map(x=>({...x,source:'prompt'})).filter(e=>!s.events.some(x=>x.source!=='prompt'&&x.title===e.title&&x.start===e.start&&x.end===e.end&&String(x.weekdays)===String(e.weekdays)))];s.tasks=[...s.tasks,...p.tasks.filter(e=>!s.tasks.some(x=>x.title===e.title&&x.due===e.due))];s.unparsed=p.unparsed;filter='all';if(view!=='week')view='today';notice=p.unparsed.length?'Check these times · '+p.unparsed.join(', '):'Your week is ready.'});$('setup').close()};
 
 $('end').oninput=()=>$('end').setCustomValidity('');
 function download(name,body){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -405,11 +466,16 @@ $('screen').addEventListener('click',async e=>{
   mealMessage=next?next.name+' · '+next.time+' min':'No other match. Try a longer prep time or review recipe choices.';
  });
  if(el.dataset.theme||el.dataset.surface)return applyLook(el);
+ if(el.dataset.saveSteps!==undefined)return saveSteps(+el.dataset.saveSteps);
+ if(id==='dismissSession')return render();
+ if(id==='startFocus')return startFocus();
+ if(id==='pauseFocus')return change(()=>{const f=s.timer;if(f.end){f.left=remaining();f.end=null}else f.end=Date.now()+f.left});
+ if(id==='stopFocus')return change(()=>delete s.timer);
  if(el.dataset.go){view=el.dataset.go;notice='';render();return}
  if(el.dataset.pick||id==='backToday'){date=el.dataset.pick||dayKey();filter='all';notice='';render();return}
  if(el.dataset.tick)return change(()=>{
   const b=route(s,date).rows.find(x=>x.key===el.dataset.tick),d=day(),on=!doneFor(b,d);
-  delete d.checks[b.start+'|'+b.title];d.checks[b.key]=on;
+  delete d.checks[b.start+'|'+b.title];d.checks[b.key]=on;pulse(on?[12,45,18]:8);
   if(b.kind==='meal'&&!b.custom&&slots.includes(b.title))logMeal(d,b.title,on?menu(s,date)[b.title]:null,1);
   if(b.goal&&b.kind!=='fixed'){
    if(on)(d.edits??={})[b.key]={goal:b.goal,step:b.step,title:b.title,kind:b.kind,start:b.start,end:b.end,custom:true};
@@ -507,3 +573,9 @@ $('screen').addEventListener('click',async e=>{
  if(id==='importData'){const f=$('backupFile').files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data.events)||!Array.isArray(data.tasks)||!Array.isArray(data.goals)||!data.days||typeof data.split!=='object')throw Error('Invalid backup');if(confirm(t('Replace existing local data?','¿Reemplazar los datos locales?','Remplacer les données locales ?')))change(()=>s={...fresh(),...data})}catch{status('Invalid backup file.')}}
 });
 render();
+$('previewBrief').onclick=previewBrief;
+$('onboarding').addEventListener('input',()=>{$('end').setCustomValidity('');$('previewPlan').replaceChildren()});
+if(!Object.keys(s.days).some(k=>Object.keys(s.days[k].checks||{}).length)&&!s.brief&&!s.goals.length&&!s.events.length&&!s.tasks.length&&!s.welcomed){
+ openSetup(false);$('brief').focus();
+ $('setup').addEventListener('close',()=>{s.welcomed=true;persist()},{once:true});
+}
