@@ -20,8 +20,8 @@ pair('press shoulder','49 59 48 74 48 112 78 112 78 139 64 90 64 67','49 59 48 7
 pair('standing','60 53 59 67 59 100 59 122 59 144 76 82 76 59','60 53 59 67 59 100 59 122 59 144 60 44 60 21')
 pair('lateral latcable','66 26 76 42 73 81 76 105 76 131 82 65 83 88','66 26 76 42 73 81 76 105 76 131 99 42 121 46','front')
 pair('seatedraise','66 26 76 42 73 81 76 95 76 121 82 65 83 88','66 26 76 42 73 81 76 95 76 121 99 42 121 46','frontseat')
-pair('fly reverse','66 38 76 55 73 88 79 108 79 131 83 77 85 99','66 38 76 55 73 88 79 108 79 131 99 55 121 58','front','Rear view of arm path. Keep the elbow angle steady as the arms open.')
-pair('bandrow proneT','103 110 88 111 48 111 26 112 5 114 76 119 96 122','103 110 88 111 48 111 26 112 5 114 76 104 96 100','prone','Side view shows lift height. Keep the arm shape described below.')
+pair('fly reverse','66 38 76 55 73 88 79 108 79 131 83 77 85 99','66 38 76 55 73 88 79 108 79 131 99 55 121 58','front','Overhead arm path. For dumbbells, hinge first and hold that torso angle. For the machine, sit facing the pad.')
+pair('bandrow proneT','103 110 88 111 48 111 26 112 5 114 76 119 96 122','103 110 88 111 48 111 26 112 5 114 76 104 96 100','prone','Start shows the arm shape from above. End shows the small lift from the side.')
 pair('curl hammer cablecurl',stand+' 61 62 66 85',stand+' 61 62 74 43')
 pair('bar rope',stand+' 63 62 84 52',stand+' 63 62 67 85','down')
 pair('kick',bent+' 53 64 54 87',bent+' 53 64 31 71')
@@ -52,6 +52,7 @@ function frame(x,pos,end){
  if(['ground','prone','box'].includes(rig))bg+=bar([2,130],[137,130],2);
  if(rig==='box')bg+=bar([78,100],[111,100],7)+bar([89,100],[89,129]);
  if(['seat','seatlever','highseat','curlseat','pad','high','frontseat'].includes(rig))bg+=bar([p[0]-12,p[1]+8],[p[0]+22,p[1]+8],7)+bar([p[0],p[1]+9],[p[0],144]);
+ if(id==='reverse')bg+=bar([47,98],[85,98],7)+bar([66,98],[66,138]);
  if(rig==='pad')bg+=bar([56,43],[56,76],8);
  if(id==='chair')bg+=bar([10,108],[48,108],7)+bar([20,108],[20,136]);
  if(id==='wall')bg+=bar([34,35],[34,135]);
@@ -75,8 +76,26 @@ function frame(x,pos,end){
  }
  if(['seatedcurl','pronecurl'].includes(id))fg+=line(k,a,3,gold)+dot(a,7,gold);
  if(['chestpress','shoulder','pad','reverse'].includes(id))bg+=line([id==='pad'?110:15,112],w,4,gold)+dot(w,6,gold);
+ if(id==='fly'||id==='reverse'||id==='bandrow'||id==='proneT'){
+  const prone=id==='bandrow'||id==='proneT',machine=id==='reverse';
+  const root=[69,61],hip=[69,98];
+  const elbow=prone?[102,65]:end?[99,62]:[83,40];
+  const hand=id==='bandrow'?[111,43]:prone?[126,65]:end?[124,60]:[88,21];
+  let canvas=prone?bar([25,7],[25,137],1)+bar([113,7],[113,137],1):'';
+  for(const sign of [-1,1]){
+   const mirror=([xx,yy])=>[69+sign*(xx-69),yy];
+   const endPoint=mirror(hand);
+   canvas+=line(hip,mirror([81,132]),11,gray)+line(root,mirror([87,61]),14,light);
+   if(machine)canvas+=line(mirror([126,20]),endPoint,3,gold);
+   canvas+=line(mirror([84,61]),mirror(elbow),9,green)+line(mirror(elbow),endPoint,7,green)+dot(endPoint,prone?4:7,prone?light:gold);
+   if(end&&!prone)canvas+='<path d="M'+mirror([91,21])+' Q'+mirror([115,25])+' '+mirror([123,48])+'" fill="none" stroke="white" stroke-dasharray="3 3"/>';
+  }
+  canvas+=line(root,hip,22,light)+dot([69,44],11,light);
+  if(!prone||!end)return canvas;
+ }
  const arm=line(s,e,9,green)+line(e,w,7,green)+dot(w,4,light);
- if(rig.startsWith('front'))bg+='<g transform="translate(132 0) scale(-1 1)">'+arm+line(s,p,15,light)+line(p,k,11,light)+line(k,a,8,light)+(x.gear==='D'?dot(w,7,gold):'')+'</g>';
+ if(rig.startsWith('front')&&id!=='latcable')bg+='<g transform="translate(132 0) scale(-1 1)">'+arm+line(s,p,15,light)+line(p,k,11,light)+line(k,a,8,light)+(x.gear==='D'?dot(w,7,gold):'')+'</g>';
+ if(id==='latcable')bg+=line([56,42],[55,81],15,light)+line([55,81],[54,131],9,light);
  const body=(rig.startsWith('front')?line([66,s[1]],[66,p[1]],21,light):'')+line(h,s,8,light)+dot(h,9,light)+line(s,p,16,light)+line(p,k,12,light)+line(k,a,9,light)+line(a,[a[0]+(rig==='pronecurl'?-8:8),a[1]+(end&&rig==='calf'?12:4)],5,light)+arm;
  if(x.gear==='D'||id==='barbell')fg+=dot(w,id==='barbell'?12:7,gold)+dot(w,id==='barbell'?7:3,'#49382b')+dot(w,1.6,gold);
  let arrow='';
