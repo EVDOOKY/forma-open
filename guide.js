@@ -22,7 +22,8 @@ export function route(s,key){
  const d=s.days[key]||{},edits=d.edits||{},fixed=s.events.filter(x=>x.date===key||!x.date&&x.weekdays?.includes(new Date(key+'T12:00:00').getDay())).map(x=>({...x,kind:'fixed',key:'fixed:'+x.id}));
  const pins=Object.entries(edits).filter(([,x])=>x&&!x.hidden).map(([id,x])=>({...x,key:id,date:key}));
  const items=(d.priorities||[]).slice(0,4);
- const goalIndex=s.goals.findIndex((g,i)=>[0,1,2].some(j=>!s.milestones?.[i+'-'+j])&&!s.events.some(x=>x.goal===g&&x.date>=key&&!s.milestones?.[i+'-'+x.step]));
+ const offset=Math.floor(Date.parse(key)/86400000);
+ const goalIndex=s.goals.map((_,i)=>((offset+i)%s.goals.length+s.goals.length)%s.goals.length).find(i=>[0,1,2].some(j=>!s.milestones?.[i+'-'+j])&&!s.events.some(x=>x.goal===s.goals[i]&&x.date>=key&&!s.milestones?.[i+'-'+x.step]))??-1;
  const plan=wholeDay({date:key,events:[...s.events,...pins],tasks:s.tasks,split:s.split,goals:s.goals,priorities:items,start:s.start,end:s.end,wantsFitness:s.blueprint?.wantsFitness??true,edits:goalIndex<0?{...edits,'priority:goalwork':{hidden:true}}:edits});
  for(const x of plan.blocks)if(x.title==='goalwork'&&goalIndex>=0){
   x.goal=s.goals[goalIndex];x.step=[0,1,2].find(j=>!s.milestones?.[goalIndex+'-'+j]);
