@@ -253,3 +253,16 @@ body[data-view=meals] #tasteOptions[hidden]{display:none}
  .quick,.tick{position:relative}
  .tick:after{content:"";position:absolute;inset:-7px}
 }
+#quickGoal{display:grid;gap:12px}
+#quickGoal input,.goalsgrid article input:not([type=checkbox]){width:100%;min-width:0}
+main,.dashboard>*,.goalsgrid>*,.stack,.agenda,.slotInfo{min-width:0}
+.slot{scroll-margin-block:120px}
+@media(max-width:780px){
+ nav button{flex:none;min-height:44px}
+ nav{overscroll-behavior-inline:contain}
+ .dates{flex-wrap:wrap}
+ .dates label{min-width:0}
+ dialog{max-height:90dvh;overflow:auto}
+ #onboarding .row{display:flex;flex-wrap:wrap;gap:10px}
+ #onboarding .row>*{flex:1 1 115px;min-width:0}
+}
