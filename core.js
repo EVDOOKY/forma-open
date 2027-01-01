@@ -16,7 +16,7 @@ export function parseBrief(brief){
  }
  return {goals,events,split,tasks,unparsed};
 }
-export function categories(text){return {study:/class|grade|exam|study|school|academic|clase|examen|cours|étud/i.test(text),strength:/bench|strength|lift|muscle|physique|workout|gym|model|fuerza|músculo|musculation|force/i.test(text),recovery:/testosterone|testosterona|testostérone|recover|sleep|stress|rest|sueño|sommeil/i.test(text),meal:/meal|nutrition|cook|food|comida|cocina|repas/i.test(text)}}
+export function categories(text){return {study:/class|grade|exam|study|school|academic|clase|examen|cours|étud/i.test(text),strength:/bench|strength|stronger|lift|muscle|physique|workout|gym|model|fuerza|músculo|musculation|force/i.test(text),recovery:/testosterone|testosterona|testostérone|recover|sleep|stress|rest|sueño|sommeil/i.test(text),meal:/meal|nutrition|cook|food|comida|cocina|repas/i.test(text)}}
 export function planDay({date,events,tasks,split,goals,priorities=[],start='07:00',end='22:00',earliest='00:00'}){
  const weekday=new Date(date+'T12:00:00').getDay();const flags=categories(goals.join(' '));let busy=events.filter(e=>e.start&&e.end).map(({date,weekdays,start,end})=>({...(date?{date}:{weekdays}),start,end}));const blocks=[],unplaced=[];
  const todo=tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).map(t=>({title:t.title,minutes:t.minutes||45,kind:'study',id:t.id}));
