@@ -98,21 +98,24 @@ export function milestones(goals){
  out.push({goal,steps});
  }return out;
 }
-export function wholeDay({date,events=[],tasks=[],split={},goals=[],priorities=[],start='07:00',end='22:00',earliest='00:00',wantsFitness=true}){
+export function wholeDay({date,events=[],tasks=[],split={},goals=[],priorities=[],start='07:00',end='22:00',earliest='00:00',wantsFitness=true,edits={}}){
  const weekday=new Date(date+'T12:00:00').getDay(),f=categories(goals.join(' ')),busy=events.filter(e=>e.start&&e.end).map(({date,weekdays,start,end})=>({...(date?{date}:{weekdays}),start,end})),blocks=[],unplaced=[];
  const later=(a,b)=>a>b?a:b,earlier=(a,b)=>a<b?a:b;
  function add(title,minutes,kind,preferred=null,windowEnd=null,id=null){
- const item={title,minutes,kind,id};let slot=null;let options={from:date,through:date,dayStart:start,dayEnd:end,earliestTime:earliest,busy,durationMinutes:minutes,bufferMinutes:5,stepMinutes:15};
+ const key=kind+':'+(id||title);
+ if(Object.hasOwn(edits,key))return;
+ const item={title,minutes,kind,id,key};let slot=null;let options={from:date,through:date,dayStart:start,dayEnd:end,earliestTime:earliest,busy,durationMinutes:minutes,bufferMinutes:5,stepMinutes:15};
  try{if(preferred&&later(later(start,preferred),earliest)<earlier(end,windowEnd||end))slot=findSlot({...options,dayStart:later(start,preferred),dayEnd:earlier(end,windowEnd||end),earliestTime:later(earliest,preferred)});if(!slot&&!['meal','routine'].includes(kind))slot=findSlot(options)}catch{}
  if(slot){blocks.push({...item,...slot});busy.push(slot)}else unplaced.push(item);
  }
  const morningEnd='11:00';add('morning',20,'routine',start,morningEnd);add('breakfast',30,'meal',start,morningEnd);add('lunch',35,'meal','11:30','15:00');add('dinner',40,'meal','17:00','21:00');
  const due=tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));for(const item of due.slice(0,2))add(item.title,Math.min(item.minutes||45,90),'study','09:00','18:00',item.id);
- for(const title of priorities.filter(Boolean).slice(0,4))add(title,30,'priority');
+ for(const [i,title] of priorities.filter(Boolean).slice(0,4).entries())add(title,30,'priority',null,null,'daily-'+i+'-'+title);
  if(f.study&&!due.length)add('study',50,'study','09:00','18:00');
  if(wantsFitness&&split[weekday]&&!/rest|off|recover/i.test(split[weekday]))add(split[weekday],50,'training','15:00','20:00');else add('recovery',25,'recovery','15:00','20:00');
  if([0,3].includes(weekday))add('mealprep',60,'prep','10:00','19:00');
  if(!f.study&&goals.length)add('goalwork',45,'priority','09:00','18:00');
- add('winddown',30,'routine','20:00',end);
+ const last=Number(end.slice(0,2))*60+Number(end.slice(3))-45;
+ if(last>=0)add('winddown',30,'routine',String(Math.floor(last/60)).padStart(2,'0')+':'+String(last%60).padStart(2,'0'),end);
  return {blocks:blocks.sort((a,b)=>a.start.localeCompare(b.start)),unplaced};
 }
