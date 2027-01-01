@@ -1,4 +1,4 @@
-import {dishes,allowed,menu,slots,swap} from './meals.js';
+import {quantity,dishes,allowed,menu,slots,swap} from './meals.js?v=book1';
 import {shift,stepsFor,route,opening} from './guide.js?v=44e9b77';
 import {dayKey,uid,parseBrief,planDay,categories,recipes,importICS} from './core.js';
 import {recipeLibrary,buildProfile,workoutFor,wholeDay,milestones,selectRecipes,menuForDay,availableExercises,sources} from './coach.js?v=44e9b77';
@@ -19,10 +19,19 @@ const list=(a,empty)=>a.length?a.join(''):'<div class="empty">'+esc(empty)+'</di
 const panel=(title,content,cls='')=>'<section class="panel '+cls+'"><h2>'+esc(title)+'</h2>'+content+'</section>';
 const label=(title,id,type='text',value='',extra='')=>'<label>'+esc(title)+'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
 const button=(id,title,secondary=false)=>'<button id="'+id+'" type="button" '+(secondary?'class="secondary"':'')+'>'+esc(title)+'</button>';
+const icons={
+ today:'M3 10 12 3l9 7v11H3Z M9 21v-7h6v7',
+ goals:'M12 2a10 10 0 1 0 .01 0M12 7a5 5 0 1 0 .01 0M12 12h.1',
+ week:'M3 5h18v16H3ZM7 3v4m10-4v4M3 10h18M7 15h3',
+ training:'M2 9v6m3-9v12m0-6h14m0-6v12m3-9v6',
+ meals:'M4 3v6q3 4 6 0V3M7 3v18M19 21V3q-6 4-4 11h4',
+ tasks:'M4 5l2 2 3-4m3 3h9M4 12l2 2 3-4m3 3h9M4 19l2 2 3-4m3 3h9',
+ settings:'M3 7h4m5 0h9M3 17h10m5 0h3M9.5 4.5a2.5 2.5 0 1 0 .01 0M15.5 14.5a2.5 2.5 0 1 0 .01 0'
+};
 function syncLabels(){
  const w=words();$('local').textContent=t('Local data • private','Datos locales • privados','Données locales • privées');
  $('language').value=s.language;document.documentElement.lang=['en','es','fr'][s.language];
- $('nav').innerHTML=['today','goals','week','training','meals','tasks','settings'].map(k=>'<button data-view="'+k+'" class="'+(k===view?'active':'')+'">'+esc(w[k])+'</button>').join('');
+ $('nav').innerHTML=['today','goals','week','training','meals','tasks','settings'].map(k=>'<button data-view="'+k+'" class="'+(k===view?'active':'')+'"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'+esc(w[k])+'</button>').join('');
  $('heading').textContent=w[view];$('dateLabel').textContent=new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date(date+'T12:00:00'));
  $('setupButton').textContent=t('Personalize','Personalizar','Personnaliser');
  $('setupTitle').textContent=t('Imagine your ideal life.','Imagina tu vida ideal.','Imaginez votre vie idéale.');
@@ -74,7 +83,7 @@ function photo(name,cls){
  const dish=dishes.find(r=>r.name===name);
  return dish?'<img class="'+cls+'" src="./images/'+dish.id+'.webp" alt="" loading="lazy" decoding="async" width="762" height="506">':''
 }
-let undoMeal=null,feedback='',expanded='';
+let undoMeal=null,feedback='';
 function foodNames(key){
  const plan=menu(s,key);
  return Object.fromEntries(slots.map(k=>[k,plan[k]?.name||'Choose a meal']))
@@ -82,27 +91,71 @@ function foodNames(key){
 function swapButton(key,k){
  return '<button class="secondary swap" data-swapmeal="'+key+':'+k+'" aria-label="Something else for '+k+' on '+key+'">↻ '+t('Something else','Otra opción','Autre idée')+'</button>'
 }
-function menuLine(key,k,r){
- const id=key+':'+k,like=s.likes?.includes(r?.id),open=expanded===id;
- const info=r?'<button class="mealInfo" data-recipe="'+id+'" aria-expanded="'+open+'">'+photo(r.name,'menuThumb')+'<span><small>'+words()[k]+' · '+r.time+' min</small>'+esc(r.name)+'</span></button>':'<span>'+words()[k]+' · No matching meals</span>';
- const actions=(r?'<button class="secondary heart" data-like="'+r.id+'" aria-pressed="'+!!like+'" aria-label="Favorite '+esc(r.name)+'">'+(like?'♥':'♡')+'</button>':'')+swapButton(key,k);
- return '<div class="mealRow"><div class="menuItem">'+info+actions+'</div>'+(r&&open?recipeBody(r):'')+(feedback===id?mealFeedback():'')+'</div>'
+let kitchenTab='Plan',bookFilter='All',query='',reading=null,portions=1;
+const duration=r=>r.time+' min'+(r.rest?' + '+r.rest:'');
+const picked=(a,b)=>' aria-pressed="'+(a===b)+'"';
+function foodCard(r,slot){
+ const key=date+':'+slot;
+ if(!r)return '<article class="dish"><h3>'+words()[slot]+'</h3><p>No match. Review exclusions or recipe choices.</p></article>';
+ const like=s.likes?.includes(r.id);
+ return '<article class="dish"><button class="cover secondary" data-slot="'+(slot||'')+'" data-read="'+r.id+'">'+photo(r.name,'dishCover')+'<span class="meta">'+(slot?words()[slot]:r.type)+' · '+duration(r)+'</span><strong>'+esc(r.name)+'</strong></button><button class="heart secondary" aria-label="Favorite '+esc(r.name)+'" aria-pressed="'+!!like+'" data-like="'+r.id+'">'+(like?'♥':'♡')+'</button>'+(slot?swapButton(date,slot):'')+(slot&&feedback===key?mealFeedback():'')+'</article>'
+}
+function bookResults(){
+ const terms=query.trim().toLowerCase().split(/\s+/);
+ const pool=allowed(s).filter(r=>terms.every(q=>[r.name,r.flavor,...r.ingredients].join(' ').toLowerCase().includes(q))&&({
+ All:true,Breakfast:r.type==='Breakfast',Mains:r.type!=='Breakfast','≤ 15 min':!r.rest&&r.time<=15,Favorites:s.likes?.includes(r.id),Vegetarian:r.tags.includes('vegetarian')
+ })[bookFilter]);
+ return pool.length?pool.map(r=>foodCard(r)).join(''):'<p>No matches. Try another search or filter.</p>'
 }
 function recipeBody(r){
- return '<div class="method"><p>'+esc(r.ingredients.join(' · '))+'</p><p>'+esc(r.note)+'</p>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener">View complete recipe ↗</a>':'')+'</div>'
+ const pair=r.type==='Breakfast'?['breakfast']:['lunch','dinner'];
+ return '<button class="secondary closeBook" aria-label="Close recipe" id="closeBook">×</button>'+photo(r.name,'dishCover')+'<div class="reading"><small>'+duration(r)+' · '+r.type+'</small><h2>'+esc(r.name)+'</h2><div class="actions"><h3>Ingredients</h3><label><select aria-label="Servings" id="portions">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(n===portions?'selected':'')+'>'+n+(n===1?' serving':' servings')+'</option>').join('')+'</select></label></div><ul id="measures">'+measures(r)+'</ul><h3>Method</h3><ol>'+r.steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><small>Use a larger pan or cook in batches for extra servings. Check labels for allergens.</small>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener">Related recipe ↗</a>':'')+'<div class="actions"><input type="date" aria-label="Meal date" id="serveDate" value="'+date+'">'+pair.map(k=>'<button data-serve="'+k+'">Set '+words()[k].toLowerCase()+'</button>').join('')+'</div></div>'
 }
+const measures=r=>r.measures.map(m=>'<li><span>'+esc(m.name)+'</span><strong>'+esc(quantity(m,portions))+'</strong></li>').join('');
+$('cook').onchange=e=>{if(e.target.id==='portions'){portions=+e.target.value;$('measures').innerHTML=measures(reading)}};
+$('cook').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.id==='closeBook')return $('cook').close();
+ if(b.dataset.serve&&$('serveDate').value){
+  const k=b.dataset.serve;
+  date=$('serveDate').value;
+  $('cook').close();
+  change(()=>{(s.picks??={})[date+':'+k]=reading.id;(s.servings??={})[date+':'+k]=portions;kitchenTab='Plan';feedback='';undoMeal=null});
+  window.scrollTo?.(0,0)
+ }
+};
 function mealFeedback(){
  return '<div class="mealFeedback" role="status">'+esc(mealMessage)+(undoMeal?' <button class="secondary small" id="undoMeal">Undo</button>':'')+'</div>'
 }
 let mealMessage='';
 function mealPanel(){
- const pool=allowed(s),week=Array.from({length:7},(_,i)=>shift(date,i)),plans=week.map(key=>menu(s,key,pool));
- const selected=[...new Set(plans.flatMap(p=>Object.values(p)).filter(Boolean))];
- const taste='<div class="taste"><label>What sounds good?<input id="craving" placeholder="Spicy chicken, under 20 min" value="'+esc(s.craving)+'"></label><label>Leave out<input id="avoid" placeholder="Mushrooms, dairy" value="'+esc(s.avoid)+'"></label>'+button('saveTaste','Apply',true)+'</div><div class="flavors">'+['Spicy','Fresh','Creamy','Sweet','High protein','Quick'].map(x=>'<button class="secondary small" data-flavor="'+x+'" aria-pressed="'+(s.craving===x)+'">'+x+'</button>').join('')+'</div><small>Used for your next swap. Check ingredients and labels for allergens.</small>';
- const days=week.map((key,i)=>'<div class="recipe"><h3>'+fmt(key,{weekday:'long',month:'short',day:'numeric'})+'</h3>'+slots.map(k=>menuLine(key,k,plans[i][k])).join('')+'</div>').join('');
- const cards=selected.map(r=>'<article class="recipe">'+photo(r.name,'dishCover')+'<div class="line"><div class="grow"><h3>'+esc(r.name)+'</h3><small>'+r.time+' min · '+r.source+'</small></div></div>'+recipeBody(r)+'</article>').join('');
- const options=dishes.map(r=>'<label class="milestone"><input type="checkbox" data-mealchoice="'+r.id+'" '+(s.mealChoices?.[r.id]===false?'':'checked')+'>'+esc(r.name)+'</label>').join('');
- return {shopping:[...new Set(selected.flatMap(r=>r.ingredients))].sort(),body:panel('Seven-day menu',taste+'<div class="menu-week">'+days+'</div>')+panel('This week’s recipes',fold('Manage recipe choices',options)+cards+'<p class="muted">Photos are serving ideas. <a href="https://github.com/EVDOOKY/forma-open/blob/main/PHOTOS.md" target="_blank" rel="noopener">Photo credits</a></p>')}
+ const tabs='<div class="kbar"><div class="ktabs">'+['Plan','Recipes','Groceries'].map(x=>'<button class="secondary" data-kitchen="'+x+'"'+picked(kitchenTab,x)+'>'+x+'</button>').join('')+'</div><button class="secondary small" id="tasteBtn">Preferences</button></div>';
+ const preferences='<div id="tasteOptions" hidden>'+'<div class="taste"><label>What sounds good?<input id="craving" placeholder="Spicy chicken, under 20 min" value="'+esc(s.craving)+'"></label><label>Leave out<input id="avoid" placeholder="Mushrooms, dairy" value="'+esc(s.avoid)+'"></label>'+button('saveTaste','Apply',true)+'</div><div class="flavors">'+['Spicy','Fresh','Creamy','Sweet','High protein','Quick'].map(x=>'<button class="secondary small" data-flavor="'+x+'" aria-pressed="'+(s.craving===x)+'">'+x+'</button>').join('')+'</div><small>Used for your next swap. Check ingredients and labels for allergens.</small>'+fold('Manage recipe choices',dishes.map(r=>'<label class="milestone"><input type="checkbox" data-mealchoice="'+r.id+'" '+(s.mealChoices?.[r.id]===false?'':'checked')+'>'+esc(r.name)+'</label>').join(''))+'</div>';
+ const pool=allowed(s),plan=menu(s,date,pool);
+ const days='<div class="foodDates"><button class="secondary" id="prev" aria-label="Previous day">‹</button>'+weekStrip()+'<button class="secondary" id="next" aria-label="Next day">›</button></div>';
+ let body;
+ if(kitchenTab==='Plan'){
+  body=days+'<div class="foodGrid">'+slots.map(k=>foodCard(plan[k],k)).join('')+'</div><div class="actions"><button class="secondary" data-kitchen="Recipes">Browse '+pool.length+' recipes ↗</button>'+button('backToday','Today',true)+'</div>'
+ }else if(kitchenTab==='Recipes'){
+  body='<input id="searchBook" type="search" aria-label="Search recipes" placeholder="Search by dish, ingredient or flavor" value="'+esc(query)+'"><div class="flavors">'+['All','Breakfast','Mains','≤ 15 min','Vegetarian','Favorites'].map(x=>'<button class="secondary small" data-bookfilter="'+x+'"'+picked(bookFilter,x)+'>'+x+'</button>').join('')+'</div><div class="foodGrid" id="matches">'+bookResults()+'</div>'
+ }else{
+  const totals=new Map();
+  for(let i=0;i<7;i++){
+   const day=shift(date,i);
+   for(const [slot,r] of Object.entries(menu(s,day,pool))){
+    if(!r)continue;
+    const count=s.servings?.[day+':'+slot]||1;
+    for(const m of r.measures){
+     const key=m.name+'|'+m.unit.replace(/s$/,'');
+     const prior=totals.get(key);
+     totals.set(key,{...m,amount:(prior?.amount||0)+m.amount*count})
+    }
+   }
+  }
+  const shopping=[...totals.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  body='<div class="actions"><h2>'+fmt(date,{month:'short',day:'numeric'})+' – '+fmt(shift(date,6),{month:'short',day:'numeric'})+'</h2>'+button('backToday','Start today',true)+'</div>'+panel('Shopping & preparation','<p class="muted">Seven days from the selected date. Quantities include your saved servings.</p><div class="shopping">'+list(shopping.map(({name:x,...m})=>'<label class="milestone"><input type="checkbox" data-grocery="'+esc(x)+'" '+(s.grocery?.[x]?'checked':'')+'>'+ingredient(x)+esc(x)+'<small>'+esc(quantity(m))+'</small></label>'),'Select a recipe first.')+'</div><div class="recipe"><h3>Prep routine</h3><p>Sunday: make the first batch, portion into shallow containers, refrigerate or freeze. Wednesday: refresh ingredients and prepare another batch. Use refrigerated leftovers within 3–4 days. Refrigerate promptly, within two hours.</p><a href="'+sources.storage+'" target="_blank" rel="noopener">USDA food-safety guidance</a></div><label>Meal notes<textarea id="mealNote" rows="5">'+esc(s.mealNote||'')+'</textarea></label>'+button('saveMeal',words().save))
+ }
+ return '<div class="kitchen">'+tabs+preferences+body+'<small>Photos show serving ideas. <a href="https://github.com/EVDOOKY/forma-open/blob/main/PHOTOS.md" target="_blank" rel="noopener">Photo credits</a></small></div>'
 }
 function commitments(){return panel(t('Commitments','Compromisos fijos','Engagements fixes'),list(s.events.map(e=>'<div class="line"><span class="time">'+esc(clock(e.start)+'–'+clock(e.end))+'</span><div class="grow">'+esc(e.title)+'<div class="muted">'+esc(e.date||e.weekdays?.map(n=>new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'short'}).format(new Date(2024,0,7+n))).join(', '))+' · '+esc(e.source)+'</div></div><button class="secondary small" data-remove-event="'+esc(e.id)+'">'+words().remove+'</button></div>'),t('No commitments.','Sin compromisos.','Aucun engagement.')))}
 function timeline(){
@@ -147,6 +200,7 @@ $('editTime').onsubmit=e=>{
  })
 };
 $('screen').addEventListener('input',e=>{
+ if(e.target.id==='searchBook'){query=e.target.value;$('matches').innerHTML=bookResults();return}
  if(['craving','avoid','mealNote'].includes(e.target.id)){s[e.target.id]=e.target.value;if(e.target.id==='mealNote')persist()}
  if(e.target.id==='idea'){draft=e.target.value;review=null;document.querySelector('.proposal')?.remove()}});
 function appearance(){
@@ -186,8 +240,7 @@ function render(){
  }else if(view==='tasks'){
  html='<div class="grid">'+panel(w.tasks,progress(s.tasks.filter(x=>x.done).length,s.tasks.length)+list(s.tasks.map(a=>'<div class="line"><input aria-label="Completed" type="checkbox" data-task="'+esc(a.id)+'" '+(a.done?'checked':'')+'><div class="grow">'+esc(a.title)+'<div class="muted">'+esc(a.due||'—')+' · '+esc(a.minutes)+' min · '+esc(a.source)+'</div></div><button class="secondary small" data-remove-task="'+esc(a.id)+'">'+w.remove+'</button></div>'),t('No assignments.','Sin tareas.','Aucun devoir.')))+panel(t('Add a task','Añadir tarea','Ajouter une tâche'),label(t('Title','Título','Titre'),'taskTitle')+fold('Deadline & duration',label(t('Deadline','Fecha límite','Échéance'),'taskDue','date')+label(t('Estimated minutes','Minutos estimados','Minutes estimées'),'taskMinutes','number','45','min="15" max="180"'))+button('addTask',w.add))+'</div>';
  }else if(view==='meals'){
- const {body,shopping}=mealPanel();
- html='<div class="grid kitchen">'+body+panel('Shopping & preparation','<p class="muted">Suggested grocery checklist for your chosen recipes. Adjust amounts for household size and appetite.</p>'+list(shopping.map(x=>'<label class="milestone"><input type="checkbox" data-grocery="'+esc(x)+'" '+(s.grocery?.[x]?'checked':'')+'>'+ingredient(x)+esc(x)+'</label>'),'Select a recipe first.')+'<div class="recipe"><h3>Prep routine</h3><p>Sunday: make the first batch, portion into shallow containers, refrigerate or freeze. Wednesday: refresh ingredients and prepare another batch. Use refrigerated leftovers within 3–4 days. Refrigerate promptly, within two hours.</p><a href="'+sources.storage+'" target="_blank" rel="noopener">USDA food-safety guidance</a></div><label>Meal notes<textarea id="mealNote" rows="5">'+esc(s.mealNote||'')+'</textarea></label>'+button('saveMeal',w.save))+'</div>';
+ html=mealPanel();
  }else{
  html='<div class="grid">'+appearance()+panel(t('Google Calendar','Google Calendar','Google Calendar'),'<p class="muted">'+esc(t('Connect your Google account to import calendar events. Read-only access; refreshes while this tab is open.','Conecta tu cuenta de Google para importar eventos. Acceso de solo lectura.','Connectez votre compte Google pour importer des événements. Accès en lecture seule.'))+'</p>'+(hostedGoogleClientId?'':label('OAuth client ID','clientId','text',s.clientId))+button('googleConnect',googleToken?t('Refresh Google Calendar','Actualizar Google Calendar','Actualiser Google Calendar'):t('Connect Google Calendar','Conectar Google Calendar','Connecter Google Calendar'))+button('googleDisconnect',t('Disconnect','Desconectar','Déconnecter'),true))+
  panel('Canvas LMS','<p class="muted">'+esc(t('Use your school’s HTTPS Canvas URL and a personal access token. The token stays in memory; if your school blocks cross-origin requests, use the calendar export below.','Usa la URL HTTPS de Canvas y un token personal. El token no se guarda.','Utilisez l’URL HTTPS Canvas et un jeton personnel. Le jeton n’est pas enregistré.'))+'</p>'+label(t('School Canvas URL','URL de Canvas','URL Canvas'),'canvasOrigin','url',s.canvasOrigin,'placeholder="https://school.instructure.com"')+label(t('Access token','Token de acceso','Jeton d’accès'),'canvasToken','password','','autocomplete="off"')+button('canvasConnect',t('Connect / refresh','Conectar / actualizar','Connecter / actualiser'))+button('canvasDisconnect',t('Disconnect','Desconectar','Déconnecter'),true))+
@@ -217,26 +270,29 @@ async function googleRefresh(){if(!googleToken)return;let items=[],page='';const
 async function connectGoogle(){const clientId=hostedGoogleClientId||$('clientId')?.value.trim()||'';if(!hostedGoogleClientId){s.clientId=clientId;persist()}if(!clientId)return status(t('Enter your OAuth web client ID.','Introduce tu ID OAuth.','Entrez votre ID OAuth.'));if(googleToken){try{await googleRefresh();return}catch{googleToken='';clearInterval(autoSync)}}try{if(!window.google?.accounts?.oauth2)await loadGoogle();google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/calendar.readonly',error_callback:err=>status(err.type==='popup_closed'?t('Google connection cancelled.','Conexión cancelada.','Connexion annulée.'):t('Google sign-in could not open. Allow pop-ups and try again.','Permite ventanas emergentes e inténtalo de nuevo.','Autorisez les fenêtres contextuelles et réessayez.')),callback:async response=>{if(!response.access_token)return status(response.error_description||'Google authorization failed.');googleToken=response.access_token;try{await googleRefresh();clearInterval(autoSync);autoSync=setInterval(()=>googleRefresh().catch(()=>{clearInterval(autoSync);googleToken='';status(t('Google access expired. Reconnect in Settings.','Acceso expirado. Reconecta.','Accès expiré. Reconnectez-vous.'))}),300000)}catch(err){googleToken='';status(err.message)}}}).requestAccessToken()}catch(err){status(err.message)}}
 async function canvasRefresh(){if(!canvasToken)return;const origin=new URL(s.canvasOrigin).origin;async function all(path){let url=new URL(path,origin),out=[];for(let page=0;url&&page<20;page++){const r=await fetch(url,{headers:{Authorization:'Bearer '+canvasToken},redirect:'error'});if(!r.ok)throw Error('Canvas '+r.status);const j=await r.json();if(!Array.isArray(j))throw Error('Canvas response invalid');out.push(...j);const link=r.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/);url=link?new URL(link[1]):null;if(url&&url.origin!==origin)throw Error('Unsafe pagination origin')}return out}
  const courses=await all('/api/v1/courses?enrollment_state=active&per_page=100');const tasks=[];for(const course of courses.slice(0,30)){const a=await all('/api/v1/courses/'+encodeURIComponent(course.id)+'/assignments?include[]=submission&per_page=100');for(const x of a){if(!x.due_at||!x.published||x.submission?.submitted_at||['submitted','graded'].includes(x.submission?.workflow_state))continue;tasks.push({id:'c-'+course.id+'-'+x.id,title:course.name+': '+x.name,due:dayKey(new Date(x.due_at)),minutes:45,done:false,source:'canvas'})}}change(()=>{s.tasks=[...s.tasks.filter(x=>x.source!=='canvas'),...tasks.map(x=>({...x,done:s.tasks.find(y=>y.id===x.id)?.done||false}))];notice=t('Canvas assignments synced: ','Tareas sincronizadas: ','Devoirs synchronisés : ')+tasks.length})}
-$('screen').addEventListener('change',e=>{const el=e.target;if(el.id==='filter'){filter=el.value;render();return}if(el.dataset.option)return change(()=>s[el.dataset.option]=el.checked);if(el.id==='selectDate'&&el.value){date=el.value;render()}if(el.dataset.block)change(()=>day().checks[el.dataset.block]=el.checked);if(el.dataset.milestone)change(()=>{s.milestones??={};s.milestones[el.dataset.milestone]=el.checked});if(el.dataset.mealchoice)change(()=>{s.mealChoices??={};s.mealChoices[el.dataset.mealchoice]=el.checked});if(el.dataset.grocery){s.grocery??={};s.grocery[el.dataset.grocery]=el.checked;persist()}if(el.dataset.exercise&&el.value){const alt=availableExercises(s.blueprint?.equipment||'home').find(a=>a.id===el.value);if(alt)change(()=>{day().swaps??={};day().swaps[el.dataset.exercise]=alt});return}if(el.dataset.workout){day().workoutLog??={};day().workoutLog[el.dataset.workout]=el.value;persist()}if(el.dataset.workoutdone){day().workoutDone??={};day().workoutDone[el.dataset.workoutdone]=el.checked;persist();const bar=document.querySelector("#screen progress");if(bar)bar.value=document.querySelectorAll("[data-workoutdone]:checked").length}if(el.dataset.task)change(()=>{const task=s.tasks.find(x=>x.id===el.dataset.task);if(task)task.done=el.checked})});
+$('screen').addEventListener('change',e=>{const el=e.target;if(el.id==='filter'){filter=el.value;render();return}if(el.dataset.option)return change(()=>s[el.dataset.option]=el.checked);if(el.id==='selectDate'&&el.value){date=el.value;render()}if(el.dataset.block)change(()=>day().checks[el.dataset.block]=el.checked);if(el.dataset.milestone)change(()=>{s.milestones??={};s.milestones[el.dataset.milestone]=el.checked});if(el.dataset.mealchoice){const offset=$('tasteOptions').querySelector('details').scrollTop;change(()=>{(s.mealChoices??={})[el.dataset.mealchoice]=el.checked});$('tasteOptions').hidden=false;const list=$('tasteOptions').querySelector('details');list.open=true;list.scrollTop=offset;return}if(el.dataset.grocery){s.grocery??={};s.grocery[el.dataset.grocery]=el.checked;persist()}if(el.dataset.exercise&&el.value){const alt=availableExercises(s.blueprint?.equipment||'home').find(a=>a.id===el.value);if(alt)change(()=>{day().swaps??={};day().swaps[el.dataset.exercise]=alt});return}if(el.dataset.workout){day().workoutLog??={};day().workoutLog[el.dataset.workout]=el.value;persist()}if(el.dataset.workoutdone){day().workoutDone??={};day().workoutDone[el.dataset.workoutdone]=el.checked;persist();const bar=document.querySelector("#screen progress");if(bar)bar.value=document.querySelectorAll("[data-workoutdone]:checked").length}if(el.dataset.task)change(()=>{const task=s.tasks.find(x=>x.id===el.dataset.task);if(task)task.done=el.checked})});
 $('screen').addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el)return;const id=el.id;const val=x=>$(x)?.value?.trim()||'';const w=words();
  const data=el.dataset;
- if(data.recipe){expanded=expanded===data.recipe?'':data.recipe;render();return}
+ if(data.read){reading=dishes.find(x=>x.id===data.read);portions=s.servings?.[date+':'+data.slot]||1;$('cook').innerHTML=recipeBody(reading);$('cook').showModal();$('cook').scrollTop=0;return}
+ if(data.kitchen){kitchenTab=data.kitchen;render();window.scrollTo?.(0,0);return}
+ if(data.bookfilter){bookFilter=data.bookfilter;render();return}
+ if(id==='tasteBtn'){if(!$('tasteOptions').hidden)render();else $('tasteOptions').hidden=false;return}
  if(data.like)return change(()=>{const likes=new Set(s.likes||[]);if(likes.has(data.like))likes.delete(data.like);else likes.add(data.like);s.likes=[...likes]});
  if(id==='saveTaste'||data.flavor)return change(()=>{
   s.craving=data.flavor?(s.craving===data.flavor?'':data.flavor):val('craving');
   s.avoid=val('avoid');feedback='';undoMeal=null
  });
  if(id==='undoMeal'&&undoMeal)return change(()=>{
-  const {key,pick,skips,recent}=undoMeal;
+  const {key,pick,skips,recent,count}=undoMeal;(s.servings??={})[key]=count;
   if(pick)s.picks[key]=pick;else delete s.picks[key];
   s.skips=skips;s.recent[key]=recent;feedback='';undoMeal=null
  });
  if(data.swapmeal)return change(()=>{
   const key=data.swapmeal,[when,k]=key.split(':');
   if(view==='meals'){s.craving=val('craving');s.avoid=val('avoid')}
-  const previous={key,pick:s.picks?.[key],skips:{...s.skips},recent:s.recent?.[key]||[]};
-  const next=swap(s,when,k);feedback=key;undoMeal=next?previous:null;
+  const previous={key,count:s.servings?.[key]||1,pick:s.picks?.[key],skips:{...s.skips},recent:s.recent?.[key]||[]};
+  const next=swap(s,when,k);if(next)(s.servings??={})[key]=1;feedback=key;undoMeal=next?previous:null;
   mealMessage=next?next.name+' · '+next.time+' min':'No other match. Try a longer prep time or review recipe choices.';
  });
  if(el.dataset.theme||el.dataset.surface)return applyLook(el);
