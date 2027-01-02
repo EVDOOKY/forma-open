@@ -198,7 +198,7 @@ function gymFood(){
 
 function mealPanel(){
  const tabs='<div class="kbar"><div class="ktabs">'+['Plan','Recipes','Groceries'].map(x=>'<button class="secondary" data-kitchen="'+x+'"'+picked(kitchenTab,x)+'>'+x+'</button>').join('')+'</div><button class="secondary small" id="tasteBtn">Preferences</button></div>';
- const preferences='<div id="tasteOptions" hidden>'+'<div class="taste"><label>What sounds good?<input id="craving" placeholder="Spicy chicken, under 20 min" value="'+esc(s.craving)+'"></label><label>Leave out<input id="avoid" placeholder="Mushrooms, dairy" value="'+esc(s.avoid)+'"></label>'+button('saveTaste','Apply',true)+'</div><div class="flavors">'+['Spicy','Fresh','Creamy','Sweet','High protein','Quick'].map(x=>'<button class="secondary small" data-flavor="'+x+'" aria-pressed="'+(s.craving===x)+'">'+x+'</button>').join('')+'</div><small>Used for your next swap. Check ingredients and labels for allergens.</small>'+fold('Manage recipe choices',dishes.map(r=>'<label class="milestone"><input type="checkbox" data-mealchoice="'+r.id+'" '+(s.mealChoices?.[r.id]===false?'':'checked')+'>'+esc(r.name)+'</label>').join(''))+'</div>';
+ const preferences='<div id="tasteOptions" hidden>'+'<div class="taste"><label>What sounds good?<input id="craving" placeholder="Spicy chicken, under 20 min" value="'+esc(s.craving)+'"></label><label>Leave out<input id="avoid" placeholder="Mushrooms, dairy" value="'+esc(s.avoid)+'"></label>'+'<label>Maximum cooking time<select id="prepLimit">'+[0,15,25,40,60].map(n=>'<option value="'+n+'" '+(n===(s.prepLimit||0)?'selected':'')+'>'+(n?n+' minutes':'Any duration')+'</option>').join('')+'</select></label><label><input type="checkbox" id="pantryFirst" '+(s.pantryFirst?'checked':'')+'> Favor pantry staples for meal swaps</label>'+button('saveTaste','Apply',true)+'</div><div class="flavors">'+['Spicy','Fresh','Creamy','Sweet','High protein','Quick'].map(x=>'<button class="secondary small" data-flavor="'+x+'" aria-pressed="'+(s.craving===x)+'">'+x+'</button>').join('')+'</div><small>Used for your next swap. Check ingredients and labels for allergens.</small>'+fold('Manage recipe choices',dishes.map(r=>'<label class="milestone"><input type="checkbox" data-mealchoice="'+r.id+'" '+(s.mealChoices?.[r.id]===false?'':'checked')+'>'+esc(r.name)+'</label>').join(''))+'</div>';
  const pool=allowed(s),plan=menu(s,date,pool);
  const days='<div class="foodDates"><button class="secondary" id="prev" aria-label="Previous day">‹</button>'+weekStrip()+'<button class="secondary" id="next" aria-label="Next day">›</button></div>';
  let body;
@@ -239,14 +239,21 @@ function timeline(){
  const line=b=>{const on=doneFor(b,d),over=rows.some(x=>x!==b&&b.start<x.end&&b.end>x.start);
  return '<div class="slot '+(on?'checked ':'')+(next===b?'current':'')+'"><time>'+clock(b.start)+'</time><span class="glyph '+esc(b.kind)+'">'+((b.kind==='meal'&&!b.custom&&photo(meals[b.title],'dishIcon'))||kinds[b.kind])+'</span><button class="slotInfo" data-edit="'+esc(b.key)+'"><strong>'+title(b)+'</strong><small>'+clock(b.end)+' · '+esc(category(b.kind))+(over?' · Overlap':'')+'</small></button><button aria-label="Toggle '+esc(b.title)+'" aria-pressed="'+on+'" class="tick" data-tick="'+esc(b.key)+'">'+(on?'✓':'')+'</button>'+(b.kind==='meal'&&!b.custom&&!on?'<div class="slotSwap">'+swapButton(date,b.title)+(feedback===date+':'+b.title?mealFeedback():'')+'</div>':'')+'</div>'};
  const select='<select id="filter" aria-label="Filter timeline">'+['all','open',...new Set(rows.map(x=>x.kind))].map(k=>'<option value="'+esc(k)+'" '+(filter===k?'selected':'')+'>'+({all:'All blocks',open:'Remaining'}[k]||esc(category(k)))+'</option>').join('')+'</select>';
- const schedule='<section class="panel agenda">'+nav+weekStrip()+'<div class="actions"><h2>'+t('Timeline','Horario','Agenda')+'</h2>'+select+'</div><div>'+list(shown.map(line),'No blocks in this view.')+'</div>'+button('newTime','+ Add a block',true)+(unplaced.length?fold('Couldn’t fit · '+unplaced.length,unplaced.map(x=>'<p>'+title(x)+'</p>').join('')):'')+(Object.values(d.edits||{}).some(x=>!x.goal)?button('resetDay','Restore suggested times',true):'')+'</section>';
+ const free=[];
+ let cursor=today&&now>s.start?now:s.start;
+ for(const block of [...rows,{start:s.end,end:s.end}]){
+  const until=block.start<s.end?block.start:s.end;
+  if(cursor<until)free.push(clock(cursor)+'–'+clock(until));
+  if(block.end>cursor)cursor=block.end;
+ }
+ const schedule='<section class="panel agenda">'+nav+weekStrip()+'<div class="actions"><h2>'+t('Timeline','Horario','Agenda')+'</h2>'+select+'</div><div>'+list(shown.map(line),'No blocks in this view.')+'</div>'+Object.values(d.edits||{}).filter(b=>b.deferred).map(b=>'<p>Deferred today · '+esc(displayName(b))+' · No remaining window fits.</p>').join('')+(free.length?fold('Free time · '+free.length+' opening'+(free.length===1?'':'s'),free.map(range=>'<p>'+range+'</p>').join('')):'')+button('newTime','+ Add a block',true)+(unplaced.length?fold('Couldn’t fit · '+unplaced.length,unplaced.map(x=>'<p>'+title(x)+'</p>').join('')):'')+(Object.values(d.edits||{}).some(x=>!x.goal)?button('resetDay','Restore suggested times',true):'')+'</section>';
  const log=fold('Daily check-in',label('Sleep (hours)','sleep','number',d.sleep,'min="0" max="24" step=".25"')+label('Steps','steps','number',d.steps,'min="0"')+label('Energy 1–5','energy','number',d.energy,'min="1" max="5"')+label('Training notes','lift','text',d.lift)+button('saveMetrics',words().save));
  const goal=s.goals.findIndex((_,i)=>nextStep(i).j>=0),due=s.tasks.filter(x=>!x.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))[0];
  const insight=unplaced.length?'A tight day. Move one flexible block to make space for '+blockTitle(unplaced[0])+'.':due?'Next assignment · '+esc(due.title)+' '+esc(due.due):goal>=0?esc(nextStep(goal).action):'Choose one thing you’d like to make time for.';
  const focus=panel(t('Your next step','Siguiente paso','Prochaine étape'),'<p>'+insight+'</p>'+go(due?'tasks':'goals',due?'Assignments':'Goals')+fold('Today’s priorities','<textarea id="dailyPriorities" rows="3" placeholder="One per line, up to four">'+esc(d.priorities.join('\n'))+'</textarea>'+button('generate','Update day'))+log);
  const wins=rows.filter(b=>['priority','study','training'].includes(b.kind)||b.goal).slice(0,3);
  const focusAction=today&&next&&!s.timer?'<div class="focusAction"><select aria-label="Focus duration" id="focusLength"><option value="10">10 min</option><option selected value="25">25 min</option><option value="50">50 min</option></select><button id="startFocus" data-title="'+esc(displayName(next))+'">Start focus</button></div>':'';
- return hero+(next?.kind==='training'?go('training','Open workout'):'')+focusAction+undoControl()+(today?'<div class="actions">'+(next?button('jumpNext','Show next block',true):'')+button('rescueDay','Replan my day',true)+(wins.length?fold('Today’s wins · '+wins.filter(b=>doneFor(b,d)).length+'/'+wins.length,wins.map(b=>'<p>'+(doneFor(b,d)?'✓ ':'')+esc(displayName(b))+'</p>').join('')):'')+'</div>':'')+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+weeklyReview()+composer():composer()+focus+weeklyReview())+'</div></div>'
+ return hero+(next?.kind==='training'?go('training','Open workout'):'')+focusAction+undoControl()+(today?'<div class="actions">'+(next?button('jumpNext','Show next block',true):'')+button('rescueDay','Replan my day',true)+'</div>':'')+(today&&wins.length?'<section class="wins" aria-label="Today’s wins"><h2>Today’s wins</h2><div>'+wins.map(b=>'<button data-tick="'+esc(b.key)+'" aria-pressed="'+doneFor(b,d)+'"><span aria-hidden="true">'+(doneFor(b,d)?'✓':'○')+'</span>'+title(b)+'</button>').join('')+'</div></section>':'')+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?(today?insightCard():'')+focus+weeklyReview()+composer():composer()+focus+weeklyReview())+'</div></div>'
 }
 import {findSlot} from './slots.js';
 
@@ -267,12 +274,27 @@ function weekCoverage(state,from,now){
   const step=stepsFor(goal,state).findIndex((_,j)=>!state.milestones?.[i+'-'+j]);
   if(step<0||covered.has(goal))continue;
   const slot=findSlot({from,through:days[6],dayStart:state.start,dayEnd:state.end,earliestTime:now,busy,durationMinutes:20,bufferMinutes:5});
-  if(slot)busy.push({date:slot.date,start:state.start,end:state.end});
+  if(slot)busy.push(slot);
   pending.push({goal,step,title:stepsFor(goal,state)[step],slot});
  }
  return {covered,pending};
 }
 
+function goalInsight(){
+ const today=dayKey();
+ if(!s.goals.length)return null;
+ const {pending}=weekCoverage(s,today,new Date().toTimeString().slice(0,5));
+ return pending.find(item=>{
+  const key=JSON.stringify([item.goal,item.title]);
+  return item.slot&&!(s.insightPrefs?.[key]>=today);
+ });
+}
+function insightCard(){
+ const item=goalInsight();
+ if(!item)return '';
+ const {goal,title,slot}=item;
+ return panel('One opportunity','<strong>'+esc(goal)+'</strong><p>No upcoming session for this goal in the next seven days. Reserve 20 minutes for '+esc(title)+' on '+fmt(slot.date,{weekday:'long',month:'short',day:'numeric'})+' at '+clock(slot.start)+'.</p><div class="actions">'+button('insightAccept','Book session')+button('insightEdit','Edit milestone',true)+button('insightLater','Tomorrow',true)+button('insightDismiss','Dismiss',true)+'</div>');
+}
 function pulse(pattern){
  if(s.haptics&&navigator.vibrate)navigator.vibrate(pattern);
 }
@@ -342,7 +364,7 @@ function weeklyPanel(){
 
 function rescue(state,key,now){
  const d=state.days[key]||{},rows=route(state,key).rows;
- const missed=rows.filter(b=>['study','priority','training','prep'].includes(b.kind)&&b.end<=now&&!doneFor(b,d)&&!d.edits?.[b.key]);
+ const missed=rows.filter(b=>['study','priority','training','prep'].includes(b.kind)&&b.end<=now&&!doneFor(b,d)&&(!d.edits?.[b.key]||d.edits[b.key].replanned));
  const busy=rows.filter(b=>!missed.includes(b)).map(({start,end})=>({date:key,start,end}));
  return missed.map(b=>{
   const slot=findSlot({from:key,through:key,dayStart:state.start,dayEnd:state.end,earliestTime:now,busy,durationMinutes:b.minutes,bufferMinutes:5});
@@ -448,7 +470,7 @@ $('screen').addEventListener('input',e=>{
  if(e.target.id==='idea'){draft=e.target.value;review=null;document.querySelector('.proposal')?.remove()}});
 function appearance(){
  const buttons=(key,values,fallback)=>'<div class="choices">'+values.map(x=>'<button type="button" class="swatch '+x+'" data-'+key+'="'+x+'" aria-pressed="'+((s[key]||fallback)===x)+'">'+x+'</button>').join('')+'</div>';
- return panel(t('Appearance','Apariencia','Apparence'),'<small>'+t('Surface','Fondo','Fond')+'</small>'+buttons('surface',['graphite','midnight','linen'],'graphite')+'<small>'+t('Accent color','Color','Couleur')+'</small>'+buttons('theme',['sage','sky','apricot','silver','iris','rose'],'sage')+['compact','haptics'].map((x,i)=>'<label class="milestone"><input type="checkbox" data-option="'+x+'" '+(s[x]?'checked':'')+'>'+(['Compact timeline','Haptic feedback where supported'][i])+'</label>').join(''),'wide')
+ return panel(t('Appearance','Apariencia','Apparence'),'<small>'+t('Surface','Fondo','Fond')+'</small>'+buttons('surface',['graphite','midnight','linen'],'graphite')+'<small>'+t('Accent color','Color','Couleur')+'</small>'+buttons('theme',['sage','champagne','sky','apricot','silver','iris','rose'],'sage')+['compact','haptics'].map((x,i)=>'<label class="milestone"><input type="checkbox" data-option="'+x+'" '+(s[x]?'checked':'')+'>'+(['Compact timeline','Haptic feedback where supported'][i])+'</label>').join(''),'wide')
 }
 function personalize(look){
  $('lookTab').setAttribute('aria-pressed',String(look));
@@ -470,6 +492,13 @@ $('lookOptions').addEventListener('click',e=>{
 $('lookOptions').addEventListener('change',e=>{
  const el=e.target;if(el.dataset.option)change(()=>s[el.dataset.option]=el.checked)
 });
+function recallPanel(){
+ const cards=s.recallCards||[];
+ const due=cards.filter(c=>c.due<=dayKey()).sort((a,b)=>a.due.localeCompare(b.due));
+ const current=due[0];
+ const practice=current?'<strong>'+esc(current.question)+'</strong><details><summary>Recall your answer, then reveal</summary><p>'+esc(current.answer)+'</p><div class="actions"><button data-recall="'+esc(current.id)+'" data-result="again">Missed it</button><button data-recall="'+esc(current.id)+'" data-result="remembered">Remembered</button></div></details>':'<p>'+ (cards.length?'Next review · '+esc(cards.map(c=>c.due).sort()[0]):'Save a question from your next exam to practice from memory.')+'</p>';
+ return panel('Recall practice',practice+fold('Add a question',label('Question','recallQuestion','text','','maxlength="240"')+label('Answer','recallAnswer','text','','maxlength="600"')+button('saveRecall','Save question')));
+}
 function render(){
  document.documentElement.dataset.surface=s.surface||'graphite';document.documentElement.dataset.theme=s.theme||'sage';document.documentElement.dataset.compact=String(!!s.compact);document.body.dataset.view=view;
  syncLabels();const w=words(),d=day(),c=categories(s.goals.join(' '));let html='';
@@ -481,6 +510,7 @@ function render(){
  panel(t('Weekly training split','Rutina semanal','Programme hebdomadaire'),[1,2,3,4,5,6,0].map(n=>label(new Intl.DateTimeFormat(['en','es','fr'][s.language],{weekday:'long'}).format(new Date(2024,0,7+n)), 'split'+n,'text',s.split[n]||'')).join('')+button('saveSplit',w.save))+'</details>';
  }else if(view==='tasks'){
  html='<div class="grid">'+panel(w.tasks,progress(s.tasks.filter(x=>x.done).length,s.tasks.length)+list(s.tasks.map(a=>'<div class="line"><input aria-label="Completed" type="checkbox" data-task="'+esc(a.id)+'" '+(a.done?'checked':'')+'><div class="grow">'+esc(a.title)+'<div class="muted">'+esc(a.due||'—')+' · '+esc(a.minutes)+' min · '+esc(a.source)+'</div></div><button class="secondary small" data-remove-task="'+esc(a.id)+'">'+w.remove+'</button></div>'),t('No assignments.','Sin tareas.','Aucun devoir.')))+panel(t('Add a task','Añadir tarea','Ajouter une tâche'),label(t('Title','Título','Titre'),'taskTitle')+fold('Deadline & duration',label(t('Deadline','Fecha límite','Échéance'),'taskDue','date')+label(t('Estimated minutes','Minutos estimados','Minutes estimées'),'taskMinutes','number','45','min="15" max="180"'))+button('addTask',w.add))+'</div>';
+  html+=recallPanel();
  }else if(view==='meals'){
  html=mealPanel();
  }else{
@@ -541,6 +571,21 @@ $('screen').addEventListener('submit',e=>{
 $('screen').addEventListener('click',async e=>{
  const el=e.target.closest('button');if(!el)return;const id=el.id;const val=x=>$(x)?.value?.trim()||'';const w=words();
  const data=el.dataset;
+ if(id==='saveRecall'){
+  const question=val('recallQuestion'),answer=val('recallAnswer');
+  if(!question||!answer)return $(question?'recallAnswer':'recallQuestion').focus();
+  return change(()=>{(s.recallCards??=[]).push({id:uid(),question,answer,due:dayKey(),level:0});});
+ }
+ if(data.recall){
+  const card=s.recallCards?.find(c=>c.id===data.recall);
+  if(!card)return;
+  return change(()=>{
+   const intervals=[1,3,7,14,30];
+   card.level=data.result==='remembered'?Math.min(card.level+1,intervals.length):0;
+   card.due=shift(dayKey(),intervals[Math.max(0,card.level-1)]);
+   notice='Review scheduled for '+fmt(card.due,{weekday:'short',month:'short',day:'numeric'});
+  });
+ }
  if(id==='gymPrev'||id==='gymNext')return move(id==='gymPrev'?-7:7);
  if(id==='gymFood'){view='meals';kitchenTab='Plan';render();window.scrollTo?.(0,0);return}
  if(id==='gymApply'){
@@ -595,7 +640,7 @@ $('screen').addEventListener('click',async e=>{
  if(data.like)return change(()=>{const likes=new Set(s.likes||[]);if(likes.has(data.like))likes.delete(data.like);else likes.add(data.like);s.likes=[...likes]});
  if(id==='saveTaste'||data.flavor)return change(()=>{
   s.craving=data.flavor?(s.craving===data.flavor?'':data.flavor):val('craving');
-  s.avoid=val('avoid');feedback='';undoMeal=null
+  s.prepLimit=Number(val('prepLimit'));s.pantryFirst=$('pantryFirst').checked;s.avoid=val('avoid');feedback='';undoMeal=null
  });
  if(id==='undoMeal'&&undoMeal)return change(()=>{
   const {key,pick,skips,recent,count}=undoMeal;(s.servings??={})[key]=count;
@@ -632,6 +677,14 @@ $('screen').addEventListener('click',async e=>{
   if(b.goal){const i=s.goals.indexOf(b.goal);if(i>=0)(s.milestones??={})[i+'-'+b.step]=on}
  });
  if(id==='undoPlan'&&undoPlan?.after===JSON.stringify(s))return change(()=>{s=JSON.parse(undoPlan.before);undoPlan=null});
+ if(['insightAccept','insightEdit','insightLater','insightDismiss'].includes(id)){
+  const item=goalInsight();
+  if(!item)return render();
+  const {slot,goal,title,step}=item;
+  if(id==='insightAccept')return applyPlan(()=>{s.events.push({...slot,goal,title,step,id:uid(),source:'goal'});notice='Booked '+title+' at '+clock(slot.start);});
+  if(id==='insightEdit'){view='goals';render();const card=document.querySelector('[data-book="'+s.goals.indexOf(goal)+'"]')?.closest('article');const editor=card?.querySelector('details');if(editor){editor.open=true;editor.querySelector('input,textarea')?.focus()}return}
+  return change(()=>{(s.insightPrefs??={})[JSON.stringify([goal,title])]=id==='insightDismiss'?'9999-12-31':dayKey();});
+ }
  if(id==='coverWeek'){
   const {pending}=weekCoverage(s,dayKey(),new Date().toTimeString().slice(0,5));
   const additions=pending.filter(x=>x.slot);
@@ -648,14 +701,15 @@ $('screen').addEventListener('click',async e=>{
  if(id==='rescueDay'&&date===dayKey()){
   const changes=rescue(s,date,new Date().toTimeString().slice(0,5));
   if(!changes.length)return alert('No missed flexible blocks. Your schedule is up to date.');
-  const summary=changes.map(({b,slot})=>displayName(b)+' · '+clock(b.start)+' → '+(slot?clock(slot.start):'No room today, left in place')).join('\n');
-  if(!changes.some(x=>x.slot))return alert(summary);
-  if(confirm(summary+'\nMove these blocks?'))applyPlan(()=>{
+  applyPlan(()=>{
    const d=day(),edits=d.edits??={};
+   const byKey=new Map(changes.map(change=>[change.b.key,change]));
    for(const b of route(s,date).rows){
-    if(b.kind!=='fixed'&&(doneFor(b,d)||['meal','routine','recovery'].includes(b.kind)))edits[b.key]={...b};
+    if(b.kind==='fixed')continue;
+    const change=byKey.get(b.key);
+    edits[b.key]=change&&!change.slot?{...b,hidden:true,deferred:true}:change?{...b,...change.slot,replanned:true}:{...b,replanned:d.edits[b.key]?.replanned??!d.edits[b.key]};
    }
-   for(const {b,slot} of changes)if(slot)edits[b.key]={...b,...slot};
+   notice=changes.map(({b,slot})=>displayName(b)+(slot?' moved from '+clock(b.start)+' to '+clock(slot.start):' deferred because no window fits today')).join(' · ');
   });
   return;
  }
