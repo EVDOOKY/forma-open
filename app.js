@@ -239,14 +239,14 @@ function timeline(){
  const line=b=>{const on=doneFor(b,d),over=rows.some(x=>x!==b&&b.start<x.end&&b.end>x.start);
  return '<div class="slot '+(on?'checked ':'')+(next===b?'current':'')+'"><time>'+clock(b.start)+'</time><span class="glyph '+esc(b.kind)+'">'+((b.kind==='meal'&&!b.custom&&photo(meals[b.title],'dishIcon'))||kinds[b.kind])+'</span><button class="slotInfo" data-edit="'+esc(b.key)+'"><strong>'+title(b)+'</strong><small>'+clock(b.end)+' · '+esc(category(b.kind))+(over?' · Overlap':'')+'</small></button><button aria-label="Toggle '+esc(b.title)+'" aria-pressed="'+on+'" class="tick" data-tick="'+esc(b.key)+'">'+(on?'✓':'')+'</button>'+(b.kind==='meal'&&!b.custom&&!on?'<div class="slotSwap">'+swapButton(date,b.title)+(feedback===date+':'+b.title?mealFeedback():'')+'</div>':'')+'</div>'};
  const select='<select id="filter" aria-label="Filter timeline">'+['all','open',...new Set(rows.map(x=>x.kind))].map(k=>'<option value="'+esc(k)+'" '+(filter===k?'selected':'')+'>'+({all:'All blocks',open:'Remaining'}[k]||esc(category(k)))+'</option>').join('')+'</select>';
- const schedule='<section class="panel agenda">'+nav+weekStrip()+'<div class="actions"><h2>'+t('Timeline','Horario','Agenda')+'</h2>'+select+'</div><div>'+list(shown.map(line),'No blocks in this view.')+'</div>'+button('newTime','+ Add a block',true)+(unplaced.length?fold('Couldn’t fit · '+unplaced.length,unplaced.map(x=>'<p>'+title(x)+'</p>').join('')):'')+(Object.values(d.edits||{}).some(x=>!x.goal)?button('resetDay','Restore suggested times',true):'')+'</section>';
+ const schedule='<section class="panel agenda">'+nav+weekStrip()+'<div class="actions"><h2>'+t('Timeline','Horario','Agenda')+'</h2>'+select+'</div><div>'+list(shown.map(line),'No blocks in this view.')+'</div>'+Object.values(d.edits||{}).filter(b=>b.deferred).map(b=>'<p>Deferred today · '+esc(displayName(b))+' · No remaining window fits.</p>').join('')+button('newTime','+ Add a block',true)+(unplaced.length?fold('Couldn’t fit · '+unplaced.length,unplaced.map(x=>'<p>'+title(x)+'</p>').join('')):'')+(Object.values(d.edits||{}).some(x=>!x.goal)?button('resetDay','Restore suggested times',true):'')+'</section>';
  const log=fold('Daily check-in',label('Sleep (hours)','sleep','number',d.sleep,'min="0" max="24" step=".25"')+label('Steps','steps','number',d.steps,'min="0"')+label('Energy 1–5','energy','number',d.energy,'min="1" max="5"')+label('Training notes','lift','text',d.lift)+button('saveMetrics',words().save));
  const goal=s.goals.findIndex((_,i)=>nextStep(i).j>=0),due=s.tasks.filter(x=>!x.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))[0];
  const insight=unplaced.length?'A tight day. Move one flexible block to make space for '+blockTitle(unplaced[0])+'.':due?'Next assignment · '+esc(due.title)+' '+esc(due.due):goal>=0?esc(nextStep(goal).action):'Choose one thing you’d like to make time for.';
  const focus=panel(t('Your next step','Siguiente paso','Prochaine étape'),'<p>'+insight+'</p>'+go(due?'tasks':'goals',due?'Assignments':'Goals')+fold('Today’s priorities','<textarea id="dailyPriorities" rows="3" placeholder="One per line, up to four">'+esc(d.priorities.join('\n'))+'</textarea>'+button('generate','Update day'))+log);
  const wins=rows.filter(b=>['priority','study','training'].includes(b.kind)||b.goal).slice(0,3);
  const focusAction=today&&next&&!s.timer?'<div class="focusAction"><select aria-label="Focus duration" id="focusLength"><option value="10">10 min</option><option selected value="25">25 min</option><option value="50">50 min</option></select><button id="startFocus" data-title="'+esc(displayName(next))+'">Start focus</button></div>':'';
- return hero+(next?.kind==='training'?go('training','Open workout'):'')+focusAction+undoControl()+(today?'<div class="actions">'+(next?button('jumpNext','Show next block',true):'')+button('rescueDay','Replan my day',true)+(wins.length?fold('Today’s wins · '+wins.filter(b=>doneFor(b,d)).length+'/'+wins.length,wins.map(b=>'<p>'+(doneFor(b,d)?'✓ ':'')+esc(displayName(b))+'</p>').join('')):'')+'</div>':'')+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+weeklyReview()+composer():composer()+focus+weeklyReview())+'</div></div>'
+ return hero+(today&&view==='today'?insightCard():'')+(next?.kind==='training'?go('training','Open workout'):'')+focusAction+undoControl()+(today?'<div class="actions">'+(next?button('jumpNext','Show next block',true):'')+button('rescueDay','Replan my day',true)+(wins.length?fold('Today’s wins · '+wins.filter(b=>doneFor(b,d)).length+'/'+wins.length,wins.map(b=>'<p>'+(doneFor(b,d)?'✓ ':'')+esc(displayName(b))+'</p>').join('')):'')+'</div>':'')+'<div class="dashboard">'+schedule+'<div class="stack">'+(view==='week'?composer()+commitments():s.goals.length?focus+weeklyReview()+composer():composer()+focus+weeklyReview())+'</div></div>'
 }
 import {findSlot} from './slots.js';
 
@@ -267,12 +267,27 @@ function weekCoverage(state,from,now){
   const step=stepsFor(goal,state).findIndex((_,j)=>!state.milestones?.[i+'-'+j]);
   if(step<0||covered.has(goal))continue;
   const slot=findSlot({from,through:days[6],dayStart:state.start,dayEnd:state.end,earliestTime:now,busy,durationMinutes:20,bufferMinutes:5});
-  if(slot)busy.push({date:slot.date,start:state.start,end:state.end});
+  if(slot)busy.push(slot);
   pending.push({goal,step,title:stepsFor(goal,state)[step],slot});
  }
  return {covered,pending};
 }
 
+function goalInsight(){
+ const today=dayKey();
+ if(!s.goals.length)return null;
+ const {pending}=weekCoverage(s,today,new Date().toTimeString().slice(0,5));
+ return pending.find(item=>{
+  const key=JSON.stringify([item.goal,item.title]);
+  return item.slot&&!(s.insightPrefs?.[key]>=today);
+ });
+}
+function insightCard(){
+ const item=goalInsight();
+ if(!item)return '';
+ const {goal,title,slot}=item;
+ return panel('One opportunity','<strong>'+esc(goal)+'</strong><p>No upcoming session for this goal in the next seven days. Reserve 20 minutes for '+esc(title)+' on '+fmt(slot.date,{weekday:'long',month:'short',day:'numeric'})+' at '+clock(slot.start)+'.</p><div class="actions">'+button('insightAccept','Book session')+button('insightEdit','Edit milestone',true)+button('insightLater','Tomorrow',true)+button('insightDismiss','Dismiss',true)+'</div>');
+}
 function pulse(pattern){
  if(s.haptics&&navigator.vibrate)navigator.vibrate(pattern);
 }
@@ -342,7 +357,7 @@ function weeklyPanel(){
 
 function rescue(state,key,now){
  const d=state.days[key]||{},rows=route(state,key).rows;
- const missed=rows.filter(b=>['study','priority','training','prep'].includes(b.kind)&&b.end<=now&&!doneFor(b,d)&&!d.edits?.[b.key]);
+ const missed=rows.filter(b=>['study','priority','training','prep'].includes(b.kind)&&b.end<=now&&!doneFor(b,d)&&(!d.edits?.[b.key]||d.edits[b.key].replanned));
  const busy=rows.filter(b=>!missed.includes(b)).map(({start,end})=>({date:key,start,end}));
  return missed.map(b=>{
   const slot=findSlot({from:key,through:key,dayStart:state.start,dayEnd:state.end,earliestTime:now,busy,durationMinutes:b.minutes,bufferMinutes:5});
@@ -632,6 +647,14 @@ $('screen').addEventListener('click',async e=>{
   if(b.goal){const i=s.goals.indexOf(b.goal);if(i>=0)(s.milestones??={})[i+'-'+b.step]=on}
  });
  if(id==='undoPlan'&&undoPlan?.after===JSON.stringify(s))return change(()=>{s=JSON.parse(undoPlan.before);undoPlan=null});
+ if(['insightAccept','insightEdit','insightLater','insightDismiss'].includes(id)){
+  const item=goalInsight();
+  if(!item)return render();
+  const {slot,goal,title,step}=item;
+  if(id==='insightAccept')return applyPlan(()=>{s.events.push({...slot,goal,title,step,id:uid(),source:'goal'});notice='Booked '+title+' at '+clock(slot.start);});
+  if(id==='insightEdit'){view='goals';render();const card=document.querySelector('[data-book="'+s.goals.indexOf(goal)+'"]')?.closest('article');const editor=card?.querySelector('details');if(editor){editor.open=true;editor.querySelector('input,textarea')?.focus()}return}
+  return change(()=>{(s.insightPrefs??={})[JSON.stringify([goal,title])]=id==='insightDismiss'?'9999-12-31':dayKey();});
+ }
  if(id==='coverWeek'){
   const {pending}=weekCoverage(s,dayKey(),new Date().toTimeString().slice(0,5));
   const additions=pending.filter(x=>x.slot);
@@ -648,14 +671,15 @@ $('screen').addEventListener('click',async e=>{
  if(id==='rescueDay'&&date===dayKey()){
   const changes=rescue(s,date,new Date().toTimeString().slice(0,5));
   if(!changes.length)return alert('No missed flexible blocks. Your schedule is up to date.');
-  const summary=changes.map(({b,slot})=>displayName(b)+' · '+clock(b.start)+' → '+(slot?clock(slot.start):'No room today, left in place')).join('\n');
-  if(!changes.some(x=>x.slot))return alert(summary);
-  if(confirm(summary+'\nMove these blocks?'))applyPlan(()=>{
+  applyPlan(()=>{
    const d=day(),edits=d.edits??={};
+   const byKey=new Map(changes.map(change=>[change.b.key,change]));
    for(const b of route(s,date).rows){
-    if(b.kind!=='fixed'&&(doneFor(b,d)||['meal','routine','recovery'].includes(b.kind)))edits[b.key]={...b};
+    if(b.kind==='fixed')continue;
+    const change=byKey.get(b.key);
+    edits[b.key]=change&&!change.slot?{...b,hidden:true,deferred:true}:change?{...b,...change.slot,replanned:true}:{...b,replanned:d.edits[b.key]?.replanned??!d.edits[b.key]};
    }
-   for(const {b,slot} of changes)if(slot)edits[b.key]={...b,...slot};
+   notice=changes.map(({b,slot})=>displayName(b)+(slot?' moved from '+clock(b.start)+' to '+clock(slot.start):' deferred because no window fits today')).join(' · ');
   });
   return;
  }
